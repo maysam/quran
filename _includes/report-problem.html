@@ -1,0 +1,20 @@
+{% if site.relay_callback_token and site.relay_callback_token != "" %}
+<section class="report-problem" id="report-problem" data-callback-url="https://relay.codehospital.com/callback/{{ site.relay_callback_token }}" hidden>
+  <button type="button" class="report-problem-open">Report a problem with this page</button>
+
+  <dialog class="report-problem-dialog" aria-labelledby="report-problem-title">
+    <form class="report-problem-form">
+      <h1 id="report-problem-title">Report a problem</h1>
+      <label for="report-problem-note">What is wrong? (optional)</label>
+      <textarea id="report-problem-note" name="note" rows="4" maxlength="1000" dir="auto" autofocus></textarea>
+      <p class="report-problem-hint">We receive the address of this page and your note.</p>
+      <p class="report-problem-status" role="status"></p>
+      <div class="report-problem-actions">
+        <button type="button" class="action-btn secondary report-problem-close">Cancel</button>
+        <button type="submit" class="action-btn primary report-problem-send">Send report</button>
+      </div>
+    </form>
+  </dialog>
+</section>
+<script src="/assets/js/report-problem.js" defer></script>
+{% endif %}

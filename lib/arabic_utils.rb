@@ -111,7 +111,10 @@ ARABIC_IRREGULAR_ROOTS = {
   'تر' => 'رأی', 'یر' => 'رأی', 'نر' => 'رأی', 'أر' => 'رأی', 'تری' => 'رأی', 'یری' => 'رأی', 'نری' => 'رأی', 'أری' => 'رأی',
   'رءی' => 'رأی', 'رءا' => 'رأی', 'بِءسما' => 'بأس', 'یَك' => 'كون', 'تَك' => 'كون', 'نَك' => 'كون', 'أَك' => 'كون',
   'بَن' => 'بنی', 'ابن' => 'بنی', 'ذَرۡ' => 'وذر', 'أَبَت' => 'أبو', 'نَبِیّ' => 'نبأ', 'أنبیاء' => 'نبأ', 'أَیَّام' => 'یوم',
-  'اثن' => 'ثنی', 'سَنَة' => 'سنو', 'هَبۡ' => 'وهب', 'ٱمۡرِئ' => 'مرأ'
+  'اثن' => 'ثنی', 'سَنَة' => 'سنو', 'هَبۡ' => 'وهب', 'ٱمۡرِئ' => 'مرأ',
+  # names and loanwords whose last letters look like a postfix or a weight's ending (قَارُون is not قار + ون,
+  # هَامَان is not فَعْلَان), or whose letters fit no weight
+  'قَارُون' => 'قرن', 'هَامَان' => 'همن', 'إِسۡتَبۡرَق' => 'برق', 'إِنسِیّ' => 'نسی', 'إِنسِی' => 'نسی'
 }.freeze
 
 # --- weights ------------------------------------------------------------------
@@ -235,7 +238,7 @@ ARABIC_INFLECTION_SUFFIXES = %w[ون ین ان ات وا و ة ت تم تما ت
 ARABIC_SUFFIX_CANDIDATES = (
   [''] + ARABIC_PRONOUN_SUFFIXES + ARABIC_INFLECTION_SUFFIXES +
   (ARABIC_INFLECTION_SUFFIXES + ['ی']).product(ARABIC_PRONOUN_SUFFIXES).map(&:join) + # ی: dual/plural construct, یَدَیۡهِ
-  %w[تمو تموه تموها تموهم تموهن تمونا]
+  %w[تمو تموه تموها تموهم تموهن تمونا تمونی تمون] # تمون: the ی of نی dropped, أَشۡرَكۡتُمُونِ
 ).uniq.freeze
 
 # endings of perfect verbs before which a final weak radical drops: رَمَوۡا, خَلَتۡ (but رَمَیۡنَا keeps it)
@@ -263,6 +266,7 @@ end
 def parse_arabic_letter_units(word, keep_silent: false)
   letter_units = []
   prepared_word = word
+    .gsub(/([\u064B\u06E2\u08F0-\u08F2])\u0651/, "\u0651\\1")             # shadda before tanwin, whichever way the text was normalized
     .gsub(/[\u06E2\u08F0-\u08F2]\u0627/, "\u064B")                       # Uthmani tanwin + alef → plain tanwin
     .gsub(/\u064B\u0627/, "\u064B")                                      # fathatan + alef → tanwin only
     .gsub(/[\u0020\u200A\u0640]\u0670/, "\u0627")                         # tatweel/space + superscript alef → long alef
@@ -748,6 +752,7 @@ def compute_arabic_word_analysis(word)
   letter_units = parse_arabic_letter_units(word)
   return { root: '', stem: '', kind: :unknown, weight: nil, proclitics: [], suffix: '' } if letter_units.empty?
 
+  final_vowel = letter_units.last.vowel
   # the final short vowel is the case ending, not part of the weight; a final sukun (verbs) is kept
   ends_without_case_vowel = [:sukun, nil].include?(letter_units.last.vowel)
   letter_units.last.vowel = nil unless letter_units.last.vowel == :sukun
@@ -769,6 +774,8 @@ def compute_arabic_word_analysis(word)
     ARABIC_SUFFIX_CANDIDATES.each do |suffix_text|
       stem_units, = split_arabic_suffix(remaining_units, suffix_text)
       next unless stem_units
+      # تُمُونِ is تُمُو + نِی with its ی dropped, so it ends in kasra: أَشۡرَكۡتُمُونِ, but تَكۡتُمُونَ is تكتم + ون
+      next if suffix_text == 'تمون' && final_vowel != :kasra
 
       affixes = { proclitics: stripped_clitics, suffix: suffix_text }
       suffix_units = remaining_units.last(suffix_text.length)
@@ -792,6 +799,8 @@ def compute_arabic_word_analysis(word)
       COMPILED_ARABIC_WEIGHT_TEMPLATES.each do |weight_definition|
         next if weight_definition[:requires_suffix] && !defective_perfect_ending
         next if weight_definition[:verbal] && noun_context
+        # تُمۡ only follows perfect verbs, so أَبَشَّرۡتُمُونِی is أَ + بَشَّرَ, not the imperfect أُفَعَّل
+        next if weight_definition[:template] == 'أفَعَّل' && suffix_text.start_with?('تم')
         next if weight_definition[:imperative] && suffix_text.empty? && !ends_without_case_vowel
 
         match_result = match_arabic_weight(expanded_stem_units, weight_definition)

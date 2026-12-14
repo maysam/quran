@@ -106,10 +106,21 @@
 - [x] Hollow long vowel: و after damma is always و; ا/ی may be و or ی, never a hamza (وَسِیلَة → وسل); alternatives kept per radical position
 - [x] سَوۡفَ added as a particle; فخر added to the common roots
 
+### Corrections: قارون، هامان، إنسی، إستبرق، أبشرتمونی
+- [x] `وَقَـٰرُونَ` = وَ + قارون → قرن; `وَهَـٰمَـٰنَ` / `یَـٰهَـٰمَـٰنُ` = وَ / یَا + هامان → همن
+- [x] `إِنسِیّ` → نسی (إنس and إنسان stay under أنس); `إِسۡتَبۡرَق` → برق
+- [x] `أَبَشَّرۡتُمُونِی` = أَ + بشر + تمونی → بشر; postfixes تمونی / تمون added
+- [x] Tests for every word; all 21,106 distinct words compared before and after, only the intended ones changed
+
+### Report a Problem Button
+- [x] Button + dialog with an optional note on every page (default layout include)
+- [x] Report (page title, address, note) posted to relay.codehospital.com, with success and error messages
+- [x] Tested in the browser with intercepted relay calls: accepted, rejected, rate limited, offline; desktop and mobile
+- [ ] Set `relay_callback_token` in `_config.yml` (the button is left out until then)
+
 ## Current Prompt
-**Task**: correction — the root for فَخُورٌ is فخر
-- `فَخُورٌ` was split as فَ + خُور and its و swapped to ی (خیر); now it is the weight فَعُول of فخر
-- A long و after damma is never swapped, and a hollow long vowel never stands for a hamza (also fixed وَسِیلَة → وسل); سَوۡفَ is a particle
+**Task**: allow users to click a button to report a problem for a page to relay.codehospital.com
+- `_includes/report-problem.html` + `assets/js/report-problem.js`, styles in `assets/css/style.css`, token in `_config.yml`
 
 ## Project Structure
 ```

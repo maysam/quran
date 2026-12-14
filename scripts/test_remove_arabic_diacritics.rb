@@ -286,6 +286,68 @@ class TestRemoveArabicDiacritics < Test::Unit::TestCase
     }.each { |word, root| assert_equal(root, remove_arabic_diacritics(word), word) }
   end
 
+  # [word, prefixes, stem, postfix, root] of every word, checked through analyze_arabic_word
+  def assert_word_analyses(expected_analyses)
+    expected_analyses.each do |word, prefixes, stem, postfix, root|
+      analysis = analyze_arabic_word(word)
+      assert_equal([prefixes, stem, postfix, root], analysis.values_at(:proclitics, :stem, :suffix, :root), word)
+    end
+  end
+
+  def test_qarun_keeps_its_final_un_and_gives_up_the_conjunction
+    # the و is "and", and the final ون belongs to the name: it is neither وقر + ون nor قور + ون
+    assert_word_analyses([
+      ["وَقَـٰرُونَ", %w[و], "قارون", "", "قرن"],
+      ["قَـٰرُونَ", [], "قارون", "", "قرن"],
+      ["قَـٰرُونُ", [], "قارون", "", "قرن"]
+    ])
+    assert_equal("وقر", remove_arabic_diacritics("وَقَارࣰا"), "here the و is a radical")
+  end
+
+  def test_haman_is_a_name_after_the_conjunction_and_the_vocative
+    assert_word_analyses([
+      ["وَهَـٰمَـٰنَ", %w[و], "هامان", "", "همن"],
+      ["وَهَـٰمَـٰنَۖ", %w[و], "هامان", "", "همن"],
+      ["یَـٰهَـٰمَـٰنُ", %w[یا], "هامان", "", "همن"]
+    ])
+  end
+
+  def test_insi_comes_from_nsy
+    assert_word_analyses([["إِنسِیࣰّا", [], "إنسی", "", "نسی"]])
+    # the same word whichever way its tanwin and shadda are ordered, and without vowels
+    assert_equal("نسی", remove_arabic_diacritics("إِنسِی\u08F0\u0651ا"))
+    assert_equal("نسی", remove_arabic_diacritics("إِنسِی\u0651\u08F0ا"))
+    assert_equal("نسی", remove_arabic_diacritics("إنسی"))
+    assert_equal("أنس", remove_arabic_diacritics("ٱلۡإِنسِ"), "إنس itself is unchanged")
+  end
+
+  def test_istabraq_comes_from_brq
+    assert_word_analyses([
+      ["إِسۡتَبۡرَقࣲۚ", [], "إستبرق", "", "برق"],
+      ["وَإِسۡتَبۡرَقࣲ", %w[و], "إستبرق", "", "برق"],
+      ["وَإِسۡتَبۡرَقࣱۖ", %w[و], "إستبرق", "", "برق"]
+    ])
+  end
+
+  def test_perfect_verb_ending_tumu_before_the_first_person_pronoun
+    # تُمُو + نِی, whose ی may be dropped (أَشۡرَكۡتُمُونِ)
+    assert_word_analyses([
+      ["أَبَشَّرۡتُمُونِی", %w[أ], "بشر", "تمونی", "بشر"],
+      ["خَلَفۡتُمُونِی", [], "خلف", "تمونی", "خلف"],
+      ["أَشۡرَكۡتُمُونِ", [], "أشرك", "تمون", "شرك"]
+    ])
+    assert_word_analyses([["تَكۡتُمُونَ", [], "تكتم", "ون", "كتم"]]) # here تم is part of the verb
+  end
+
+  def test_question_prefix_before_a_doubled_perfect_verb
+    # أَ + كَذَّبۡتُم ("did you deny"), not the imperfect أَفَعَّل; Form IV verbs keep their own أ
+    assert_word_analyses([
+      ["أَكَذَّبۡتُم", %w[أ], "كذب", "تم", "كذب"],
+      ["أُرۡسِلۡتُم", [], "أرسل", "تم", "رسل"],
+      ["أَصَبۡتُم", [], "أصب", "تم", "صوب"]
+    ])
+  end
+
   def test_particles_and_special_words
     assert_equal("على", remove_arabic_diacritics("عَلَىٰ"), "particles have no root")
     assert_equal("الذین", remove_arabic_diacritics("وَٱلَّذِینَ"))

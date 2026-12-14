@@ -1,5 +1,25 @@
 # Changelog
 
+## [2.6.0] - 2026-12-14
+
+### Added
+- "Report a problem with this page" button on every page: opens a dialog with an optional note and sends the page title, its address and the note to relay.codehospital.com; errors (rate limit, offline, rejected) are shown and keep the note
+- `relay_callback_token` in `_config.yml`: the relay observer that receives the reports; while it is empty the button is left out of the pages
+- `_includes/report-problem.html`, `assets/js/report-problem.js`
+
+## [2.5.3] - 2026-12-14
+
+### Fixed
+- `وَقَـٰرُونَ` is وَ + `قارون`, root قرن (was وقار + ون → وقر; without the و it was قار + ون → قور)
+- `وَهَـٰمَـٰنَ` and `یَـٰهَـٰمَـٰنُ` are وَ / یَا + `هامان`, root همن (the name was read as فَعْلَان of هوم)
+- `إِنسِیّ` → نسی and `إِسۡتَبۡرَق` → برق (neither fitted a weight, so the whole word was returned as its root)
+- `أَبَشَّرۡتُمُونِی` is أَ + `بشر` + `تمونی`, root بشر: the postfixes تُمُونِی and تُمُونِ (its ی dropped) were missing, which also fixes `خَلَفۡتُمُونِی` → خلف and `أَشۡرَكۡتُمُونِ` → شرك
+- `أَكَذَّبۡتُم` is the question أَ + `كذب`, no longer an imperfect verb
+- Tanwin and shadda on one letter are read the same in either order (Unicode-normalized text puts the tanwin first)
+
+### Added
+- Tests for all of the above
+
 ## [2.5.2] - 2026-10-19
 
 ### Fixed

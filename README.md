@@ -10,6 +10,7 @@ A beautiful static website displaying all 6236 verses of the Holy Quran with com
 - **Arabic RTL Support**: Proper right-to-left text rendering with Amiri font
 - **Root-Based Indexing**: Prefixes and postfixes stripped and every word reduced to its root using its vowels and weight (وزن)
 - **Responsive Design**: Works beautifully on desktop and mobile devices
+- **Problem Reports**: A button on every page sends a report about that page to relay.codehospital.com
 - **Decap CMS**: Content management interface at `/admin/`
 - **Fast Static Site**: Built with Jekyll for optimal performance
 
@@ -132,6 +133,20 @@ bundle exec jekyll serve
 2. Access the admin at `http://localhost:4000/admin/`
 
 For production deployment with Netlify, configure Git Gateway in Netlify Identity settings.
+
+## Problem Reports
+
+Every page has a "Report a problem with this page" button. It sends the page title, its address and an
+optional note to [relay.codehospital.com](https://relay.codehospital.com), which forwards them to the
+recipients of one observer. To turn it on, create an observer there and put the token from its endpoint
+URL (`https://relay.codehospital.com/callback/<token>`) in `_config.yml`:
+
+```yaml
+relay_callback_token: "<token>"
+```
+
+The token is visible in the published pages, so use an observer made only for these reports. While the
+setting is empty, the button is left out.
 
 ## Deployment
 
