@@ -1,6 +1,6 @@
 # Quran Verses Website
 
-A beautiful static website displaying all 6236 verses of the Holy Quran with comprehensive word indexing, built with Jekyll and Decap CMS.
+A beautiful static website displaying all verses of the Holy Quran with comprehensive word indexing, built with Jekyll and Decap CMS.
 
 ## Features
 
@@ -51,7 +51,7 @@ The site will be available at `http://localhost:4000`
 │   ├── default.html     # Base layout
 │   ├── verse.html       # Verse page template
 │   └── word.html        # Word page template
-├── _verses/             # Generated verse markdown files (6236 files)
+├── _verses/             # Generated verse markdown files (6348 files)
 ├── _words/              # Generated root/particle pages (~2,400 files)
 ├── admin/               # Decap CMS admin interface
 │   ├── config.yml       # CMS configuration
@@ -71,7 +71,8 @@ The site will be available at `http://localhost:4000`
 ## Generating Content
 
 The `generate-verses.rb` script processes the Quran text and creates:
-- **6,236 verse pages** in `_verses/`
+- **6,348 verse pages** in `_verses/`
+- **Surah numbering** in `_data/surahs.json`
 - **~2,400 root and particle pages** in `_words/`
 - **Word index page** at `/words/`
 - **Word occurrence data** in `_data/words.json`
@@ -80,6 +81,13 @@ To regenerate all content:
 ```bash
 ruby scripts/generate-verses.rb
 ```
+
+## Verse Numbering
+
+The Bismillah is verse 1 of every surah except At-Tawbah, which has none. In all surahs but Al-Fatihah and
+At-Tawbah the numbers are therefore one higher than in editions that leave the Bismillah unnumbered:
+`الۤمۤ` is 2:2 here and 2:1 there. `quran-uthmani.txt` keeps the Bismillah on the line of the verse after it;
+`number_surah_verses` in `lib/arabic_utils.rb` separates the two.
 
 ## Word Indexing
 

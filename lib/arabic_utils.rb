@@ -41,6 +41,40 @@ def strip_arabic_diacritics(text)
     .gsub(/(^|\s)فإ(\S{3,})/) { "#{$1}ا#{$2}" }                          # strip definite article ال from words ≥5 letters
 end
 
+# The Bismillah as the corpus writes it: each shadda before its vowel (normalized text has them the other way round)
+BISMILLAH = "بِسۡمِ ٱلل\u0651\u064Eهِ ٱلر\u0651\u064Eحۡمَـٰنِ ٱلر\u0651\u064Eحِیمِ"
+# At the start of a verse that goes on after it; At-Tin and Al-Qadr write it with a shadda on the ب
+LEADING_BISMILLAH_PATTERN = Regexp.new(
+  '\A' + BISMILLAH.sub("ب\u0650", "ب(?:\u0651?\u0650|\u0650\u0651)")
+                  .gsub("\u0651\u064E", "(?:\u0651\u064E|\u064E\u0651)")
+                  .gsub(' ', '\s+') + '\s+(?=\S)'
+)
+
+# The corpus puts the Bismillah that opens a surah on the line of the verse after it. Split that line into
+# [bismillah as written or nil, rest]. Al-Fatihah's first line, which is only the Bismillah, stays as it is.
+def split_leading_bismillah(verse_line)
+  leading_bismillah = verse_line[LEADING_BISMILLAH_PATTERN]
+  return [nil, verse_line] unless leading_bismillah
+
+  [leading_bismillah.strip, verse_line.delete_prefix(leading_bismillah)]
+end
+
+# Number the verses of the surahs with the Bismillah as verse 1 of each surah (At-Tawbah has none).
+# surah_line_counts: [name, number of corpus lines] per surah. The verses are also numbered through the
+# whole Quran: start_verse and end_verse are the numbers of a surah's first and last verse.
+def number_surah_verses(surah_line_counts, verse_lines)
+  next_line_index = 0
+  next_verse_number = 1
+  surah_line_counts.each_with_index.map do |(surah_name, line_count), surah_index|
+    surah_verses = verse_lines[next_line_index, line_count].flat_map { |verse_line| split_leading_bismillah(verse_line).compact }
+    surah = { number: surah_index + 1, name: surah_name, verses: surah_verses, verse_count: surah_verses.length,
+              start_verse: next_verse_number, end_verse: next_verse_number + surah_verses.length - 1 }
+    next_line_index += line_count
+    next_verse_number += surah_verses.length
+    surah
+  end
+end
+
 # Root of a single vowelized word: بِأَحۡكَمِ → حكم
 def arabic_word_root(word)
   analyze_arabic_word(word)[:root]
@@ -88,6 +122,7 @@ ARABIC_PARTICLE_ENTRIES = %w[
   الّذی الّتی الّذین الّذان الّتان الّاتی=اللاتی الّاءی=اللائی
   هاذا=هذا هاذه=هذه هاذان=هذان هاذین=هذین هاؤلاء=هؤلاء ذالك=ذلك ذالكم=ذلكم ذالكما=ذلكما تلك تلكم تلكما
   ألاءك=أولئك ألاء=أولاء ألوا=أولو ألی=أولی ألات=أولات ذا ذو ذی ذات ذوا
+  هُنَا هُنَالِك=هنا هُنَاك=هنا هَاهُنَا=هنا
   هو هی هم هما هنّ أنا نحن أنت أنتم أنتما أنتنّ
 ].freeze
 # particles ending in alef maqsura, kept apart from ی (أَنَّىٰ is not إِنِّی)
@@ -112,6 +147,9 @@ ARABIC_IRREGULAR_ROOTS = {
   'رءی' => 'رأی', 'رءا' => 'رأی', 'بِءسما' => 'بأس', 'یَك' => 'كون', 'تَك' => 'كون', 'نَك' => 'كون', 'أَك' => 'كون',
   'بَن' => 'بنی', 'ابن' => 'بنی', 'ذَرۡ' => 'وذر', 'أَبَت' => 'أبو', 'نَبِیّ' => 'نبأ', 'أنبیاء' => 'نبأ', 'أَیَّام' => 'یوم',
   'اثن' => 'ثنی', 'سَنَة' => 'سنو', 'هَبۡ' => 'وهب', 'ٱمۡرِئ' => 'مرأ',
+  # mother, written with its shadda to keep it apart from أمم (أُمَّة, إِمَام) and from the particle أَم
+  'أُمّ' => 'أمّ', 'أُمَّهَات' => 'أمّ', 'أُمَّة' => 'أمم',
+  'عَرَاء' => 'عری', 'تَرۡدَى' => 'ردی', 'تُكۡوَى' => 'كوی', # as common roots, ردی and كوی would claim أَرَادَا (رود) and وَیۡكَأَنَّ
   # names and loanwords whose last letters look like a postfix or a weight's ending (قَارُون is not قار + ون,
   # هَامَان is not فَعْلَان), or whose letters fit no weight
   'قَارُون' => 'قرن', 'هَامَان' => 'همن', 'إِسۡتَبۡرَق' => 'برق', 'إِنسِیّ' => 'نسی', 'إِنسِی' => 'نسی'
@@ -159,7 +197,7 @@ end.freeze
 
 # Geminate weights: the 2nd and 3rd radicals are one doubled letter whose vowel moved forward,
 # e.g. یُحِبُّ (حبب), أَشَدُّ (شدد), مُضِلّ (ضلل). Written like hollow weights, matched with ع = ل.
-ARABIC_GEMINATE_WEIGHT_TEMPLATES = ['أَفَعل', 'مُفِعل', 'مُسْتَفِعل', 'اِفْتَعل', 'مُفْتَعل'].freeze
+ARABIC_GEMINATE_WEIGHT_TEMPLATES = ['أَفَعل', 'أَفِعل', 'مُفِعل', 'مُسْتَفِعل', 'اِفْتَعل', 'مُفْتَعل'].freeze
 ARABIC_GEMINATE_IMPERFECT_WEIGHT_TEMPLATES = ARABIC_IMPERFECT_PREFIXES.flat_map do |imperfect_prefix|
   ['فُعل', 'فِعل', 'فَعل'].map { |stem_template| imperfect_prefix + stem_template }
 end.freeze
@@ -177,7 +215,8 @@ ARABIC_HAMZA_INITIAL_FORM_IV_WEIGHT_TEMPLATES = [['ءَاعَل', { 0 => 'أ' }]
 # Perfect verbs whose final weak radical dropped before an ending (تَوَلَّوۡا۟, خَلَتۡ, نَسُوا۟, ٱتَّقَوۡا۟);
 # only tried before one of ARABIC_DEFECTIVE_PERFECT_ENDINGS
 ARABIC_DEFECTIVE_PERFECT_WEIGHT_TEMPLATES = [
-  'فَعَ', 'فَعِ', 'فَعُ', 'فَعَّ', 'فَاعَ', 'أَفْعَ', 'تَفَعَّ', 'تَفَاعَ', 'اِفْتَعَ', 'اِسْتَفْعَ', 'اِنْفَعَ'
+  'فَعَ', 'فَعِ', 'فَعُ', 'فَعَّ', 'فَاعَ', 'أَفْعَ', 'تَفَعَّ', 'تَفَاعَ', 'اِفْتَعَ', 'اِسْتَفْعَ', 'اِنْفَعَ',
+  'اِفْعَ' # the imperative ٱخۡشَوۡا۟, ٱسۡعَوۡا۟ drops it the same way
 ].map { |template| [template, { 2 => 'ی' }] }.push(['اِتَّعَ', { 0 => 'و', 2 => 'ی' }]).freeze
 ARABIC_DEFECTIVE_IMPERFECT_WEIGHT_TEMPLATES = ARABIC_IMPERFECT_PREFIXES.flat_map do |imperfect_prefix|
   [[imperfect_prefix + 'فُل', { 1 => 'و' }], [imperfect_prefix + 'فِل', { 1 => 'ی' }], [imperfect_prefix + 'فَل', { 1 => 'و' }],
@@ -203,16 +242,16 @@ ARABIC_COMMON_ROOTS = %w[
   زكو زلل زوج زید زین سأل سبح سبق سبل ستر سجد سجن سحب سحر سخر سرر سرع سرف سرق سطر سعد سعی سفر سفن
   سفه سقط سقی سكت سكن سلح سلط سلف سلك سلم سمع سمو سنن سنو سهل سوأ سود سور سوق سوی سیر شجر شدد شرب
   شرح شرع شرك شری شطن شعر شفع شفق شقق شقی شكر شكو شمس شهد شهر شهو شیأ شیب شیع صبح صبر صحب صخر صدد
-  صدر صدق صدی صرف صعد صغر صفو صلح صلو صمم صنع صوب صور صوم صیر ضحك ضحی ضرب ضرر ضعف ضلل ضیف ضیق طبع
+  صدر صدق صدی صرف صعد صغر صغو صفو صلح صلو صمم صنع صوب صور صوم صیر ضحك ضحی ضرب ضرر ضعف ضلل ضیف ضیق طبع
   طرف طعم طغی طفل طلب طلق طمع طهر طوع طوف طول طیب طیر ظلل ظلم ظنن ظهر عبث عبد عبر عتد عجب عجز عجل
-  عدد عدل عدو عذب عذر عرب عرش عرض عرف عزز عزم عسر عشر عصم عصو عصی عطو عظم عفو عقب عقد عقل علق علم
+  عدد عدل عدو عذب عذر عرب عرش عرض عرف عرو عری عزز عزم عسر عشر عصم عصو عصی عطو عظم عفو عقب عقد عقل علق علم
   علن علو عمد عمر عمل عمی عنت عهد عود عوذ عون عیش عین غرب غرر غرق غشی غضب غفر غفل غلب غلظ غلل غلو
   غنم غنی غوی غیب غیر فتح فتن فتی فجر فحش فخر فرح فرد فرض فرق فری فسد فسق فصل فضل فطر فعل فقد فقر فقه
   فكر فكه فلح فلك فوز فوق قبح قبر قبل قتل قدر قدم قرأ قرب قرض قرن قری قسط قسم قصد قصر قصص قضی قطع
   قعد قلب قلل قمر قنت قهر قوت قول قوم قوی كبر كتب كتم كثر كذب كرم كره كسب كشف كظم كفر كفف كفل كفی
   كلب كلل كلم كمل كنز كون كید لبث لبس لحق لحم لدن لزم لسن لطف لعب لعن لغو لفظ لقی لمس لهو لوم لیل
   متع مثل مجد مدد مدن مرأ مرج مرد مرر مرض مری مسح مسك مشی مصر مطر مكث مكر ملأ ملك منع منن منی مهد
-  مهل موت موج نبأ نبت نجس نجم نجو نحل نذر نزع نزل نسخ نسو نسی نشأ نشر نصب نصح نصر نطق نظر نعم نفخ
+  مهل موت موج نبأ نبت نجس نجم نجو نحل نذر نزع نزل نسخ نسو نسی نشأ نشر نصب نصح نصر نطق نظر نعل نعم نفخ
   نفر نفس نفع نفق نقص نقم نكح نكر نهر نهی نوح نور نوم هبط هجر هدی هلك همم هود هون هوی وتر وثق وجب
   وجد وجه وحد وحی ودد ورث ورد وزر وسع وصف وصل وصی وضع وعد وعظ وفی وقت وقع وقی وكل ولد ولی وهب یأس
   یتم یدی یسر یقن یمن یوم
@@ -723,10 +762,16 @@ def arabic_special_stem_analysis(stem_units, stripped_clitics, suffix_text)
     canonical_particle = ARABIC_PRONOUN_BEARING_PARTICLES[stem_letters.tr(ARABIC_ALEF_MAQSURA, 'ی')]
     return { score: 9, root: canonical_particle, stem: canonical_particle, kind: :particle } if canonical_particle
   end
-  irregular_units = suffix_text.start_with?('ة') ? stem_units + [ArabicLetterUnit.new('ة')] : stem_units
-  irregular_root = find_arabic_entry(ARABIC_IRREGULAR_ROOT_LOOKUP, irregular_units)
+  # a feminine ending belongs to the irregular word, also when it is written ت before a pronoun:
+  # أُمَّتُكُمۡ is أُمَّة, not أُمّ
+  feminine_ta_before_pronoun = suffix_text.start_with?('ت') && ARABIC_PRONOUN_SUFFIXES.include?(suffix_text[1..])
+  if suffix_text.start_with?('ة') || feminine_ta_before_pronoun
+    irregular_root = find_arabic_entry(ARABIC_IRREGULAR_ROOT_LOOKUP, stem_units + [ArabicLetterUnit.new('ة')])
+  end
+  irregular_root ||= find_arabic_entry(ARABIC_IRREGULAR_ROOT_LOOKUP, stem_units) unless suffix_text.start_with?('ة')
   if irregular_root && !(stripped_clitics.include?('أ') && ARABIC_IMPERATIVE_IRREGULARS.include?(stem_letters))
-    irregular_score = stem_units.length <= 2 && pronoun_suffix ? 4 : 10
+    # two bare letters before a pronoun prove little; a doubled last one (أُمِّهِۦ) is certain
+    irregular_score = stem_units.length <= 2 && pronoun_suffix && !stem_units.last.shadda ? 4 : 10
     return { score: irregular_score, root: irregular_root, stem: arabic_stem_text(stem_units, suffix_text), kind: :root }
   end
   return nil unless suffix_text.empty? || pronoun_suffix
@@ -765,7 +810,14 @@ def compute_arabic_word_analysis(word)
   word_has_tanwin = word.match?(/[\u064B-\u064D\u08F0-\u08F2]/)
   best_analysis = nil
   consider_analysis = lambda do |candidate_analysis|
-    best_analysis = candidate_analysis if best_analysis.nil? || candidate_analysis[:score] > best_analysis[:score]
+    # between equally good weights of the same stem a known root wins: تَخۡشَىٰ is تَفْعَلُ of خشی, not فَعْلَى of
+    # an unknown تخش. Other splits of the word don't count: أَبۡكَم is not أب + كم
+    known_root_wins_tie = best_analysis && candidate_analysis[:score] == best_analysis[:score] &&
+                          candidate_analysis.values_at(:proclitics, :suffix) == best_analysis.values_at(:proclitics, :suffix) &&
+                          arabic_root_bonus(candidate_analysis[:root]) > arabic_root_bonus(best_analysis[:root])
+    if best_analysis.nil? || candidate_analysis[:score] > best_analysis[:score] || known_root_wins_tie
+      best_analysis = candidate_analysis
+    end
   end
   proclitic_splits = arabic_proclitic_splits(letter_units)
 

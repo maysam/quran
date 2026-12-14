@@ -105,7 +105,8 @@ def write_occurrence_pages(words_dir, url_slug, occurrences, title:, word:, root
   total_pages
 end
 
-# Surah data: [name, verseCount]
+# Surah data: [name, number of lines in quran-uthmani.txt] (the Bismillah opening a surah has no line of its own
+# there, except in Al-Fatihah; it is numbered as verse 1 by number_surah_verses)
 surah_data = [
   ["Al-Fatihah", 7], ["Al-Baqarah", 286], ["Aal-E-Imran", 200], ["An-Nisa", 176], ["Al-Ma'idah", 120],
   ["Al-An'am", 165], ["Al-A'raf", 206], ["Al-Anfal", 75], ["At-Tawbah", 129], ["Yunus", 109],
@@ -132,88 +133,48 @@ surah_data = [
   ["Al-Masad", 5], ["Al-Ikhlas", 4], ["Al-Falaq", 5], ["An-Nas", 6]
 ]
 
-# Build surah lookup with start/end verses
-surahs = []
-current_verse = 1
-surah_data.each_with_index do |(name, verse_count), i|
-  surahs << {
-    number: i + 1,
-    name: name,
-    start_verse: current_verse,
-    end_verse: current_verse + verse_count - 1,
-    verse_count: verse_count
-  }
-  current_verse += verse_count
-end
-
-puts "Total verses calculated: #{current_verse - 1}"
-
-# Ensure verses directory exists
+# Ensure verses directory exists; remove the verses of earlier runs
 verses_dir = "_verses"
 FileUtils.mkdir_p(verses_dir)
+FileUtils.rm_f(Dir.glob(File.join(verses_dir, 'verse-*.md')))
 
 # Read the Quran file
 quran_file = "quran-uthmani.txt"
 content = File.read(quran_file, encoding: 'utf-8')
 lines = content.split("\n").map(&:strip).reject(&:empty?)
+expected_line_count = surah_data.sum { |_, line_count| line_count }
+abort "Expected #{expected_line_count} lines in #{quran_file}, found #{lines.length}" unless lines.length == expected_line_count
 
-puts "Processing #{lines.length} verses..."
+surahs = number_surah_verses(surah_data, lines)
+total_verses = surahs.last[:end_verse]
+puts "Processing #{total_verses} verses..."
 
-# Get surah info for a verse number (1-indexed)
-def get_surah_info(verse_number, surahs)
-  surahs.each do |surah|
-    if verse_number >= surah[:start_verse] && verse_number <= surah[:end_verse]
-      return {
-        surah_number: surah[:number],
-        surah_name: surah[:name],
-        verse_in_surah: verse_number - surah[:start_verse] + 1,
-        surah_start_verse: surah[:start_verse],
-        surah_end_verse: surah[:end_verse],
-        surah_verse_count: surah[:verse_count]
-      }
-    end
-  end
-  nil
+# Surah numbering for the pages that look up verses (home page search, random verse)
+data_dir = File.join(__dir__, '..', '_data')
+FileUtils.mkdir_p(data_dir)
+surah_numbering = surahs.map do |surah|
+  { number: surah[:number], name: surah[:name], startVerse: surah[:start_verse], endVerse: surah[:end_verse], verseCount: surah[:verse_count] }
 end
-
-# Bismillah is the first verse of Al-Fatihah - use it as the pattern
-bismillah = lines[0].strip
-puts "Bismillah detected: #{bismillah[0..29]}..."
+File.write(File.join(data_dir, 'surahs.json'), JSON.pretty_generate(surah_numbering), encoding: 'utf-8')
 
 word_index = {}
 created = 0
 
-lines.each_with_index do |line, index|
-  verse_number = index + 1
-  verse_text = line.strip
-
-  next if verse_text.empty?
-
-  surah_info = get_surah_info(verse_number, surahs)
-  unless surah_info
-    puts "Could not find surah info for verse #{verse_number}"
-    next
-  end
-
-  # For first verse of surahs (except Al-Fatihah), split Bismillah from verse content
-  # Al-Fatihah (surah 1) verse 1 IS the Bismillah itself
-  # At-Tawbah (surah 9) has no Bismillah
-  has_bismillah = false
-  if surah_info[:verse_in_surah] == 1 && surah_info[:surah_number] != 1 && surah_info[:surah_number] != 9
-    if verse_text.start_with?(bismillah)
-      has_bismillah = true
-      verse_text = verse_text[bismillah.length..-1].strip
-    end
-  end
+numbered_verses = surahs.flat_map do |surah|
+  surah[:verses].each_with_index.map { |verse_text, verse_index| [surah, verse_index + 1, verse_text] }
+end
+numbered_verses.each do |surah, verse_in_surah, verse_text|
+  verse_number = surah[:start_verse] + verse_in_surah - 1
+  previous_surah = surah[:number] > 1 ? surahs[surah[:number] - 2] : nil
 
   # Calculate next surah start verse
-  next_surah_start = surah_info[:surah_number] < 114 ? surahs[surah_info[:surah_number]][:start_verse] : nil
+  next_surah_start = surah[:number] < surahs.length ? surahs[surah[:number]][:start_verse] : nil
 
   # Escape special characters for YAML
   escaped_text = verse_text.gsub('"', '\\"').gsub("\n", ' ')
 
 
-  words = line.split(' ')
+  words = verse_text.split(' ')
 
   # Build word links first (needed for both verse page and word index);
   # remove_arabic_diacritics strips prefixes/postfixes and gives the word's root, so pages are per root
@@ -235,10 +196,10 @@ lines.each_with_index do |line, index|
       verse_number: verse_number,
       escaped_text: escaped_text,
       word_text: word_text,
-      verse_in_surah: surah_info[:verse_in_surah],
-      surah_number: surah_info[:surah_number],
-      surah_name: surah_info[:surah_name],
-      path: "/surah/#{surah_info[:surah_number]}/#{surah_info[:verse_in_surah]}/"
+      verse_in_surah: verse_in_surah,
+      surah_number: surah[:number],
+      surah_name: surah[:name],
+      path: "/surah/#{surah[:number]}/#{verse_in_surah}/"
     }
   end
 
@@ -246,20 +207,20 @@ lines.each_with_index do |line, index|
   slug = "verse-#{verse_number.to_s.rjust(4, '0')}"
   markdown = <<~MARKDOWN
     ---
-    title: "Surah #{surah_info[:surah_name]} - Verse #{surah_info[:verse_in_surah]}"
+    title: "Surah #{surah[:name]} - Verse #{verse_in_surah}"
     verseNumber: #{verse_number}
-    surahNumber: #{surah_info[:surah_number]}
-    surahName: "#{surah_info[:surah_name]}"
-    verseInSurah: #{surah_info[:verse_in_surah]}
-    surahStartVerse: #{surah_info[:surah_start_verse]}
-    surahEndVerse: #{surah_info[:surah_end_verse]}
-    surahVerseCount: #{surah_info[:surah_verse_count]}
+    surahNumber: #{surah[:number]}
+    surahName: "#{surah[:name]}"
+    verseInSurah: #{verse_in_surah}
+    surahStartVerse: #{surah[:start_verse]}
+    surahEndVerse: #{surah[:end_verse]}
+    surahVerseCount: #{surah[:verse_count]}
     nextSurahStart: #{next_surah_start || 'null'}
-    hasBismillah: #{has_bismillah}
+    previousSurahVerseCount: #{previous_surah ? previous_surah[:verse_count] : 'null'}
     verseText: "#{escaped_text}"
     word_text: "#{word_text}"
     layout: verse
-    permalink: /surah/#{surah_info[:surah_number]}/#{surah_info[:verse_in_surah]}/
+    permalink: /surah/#{surah[:number]}/#{verse_in_surah}/
     ---
 
     #{word_text}
@@ -311,7 +272,7 @@ word_index.each do |word, occurrences|
   original_word = occurrences.first[:original_word]
   # a root page (ح ك م) lists the word forms built on the root; particles keep their own page
   root_page = analyze_arabic_word(original_word)[:kind] == :root
-  page_heading = root_page ? word.chars.join(' ') : word
+  page_heading = root_page ? word.scan(/\p{L}\p{M}*/).join(' ') : word # a shadda stays on its letter: أ مّ
   page_title = "#{root_page ? 'Root' : 'Word'}: #{page_heading}"
   word_forms = occurrences.map { |occurrence| occurrence[:stem] }.tally.sort_by { |stem, count| [-count, stem] }
 

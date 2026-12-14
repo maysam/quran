@@ -1,5 +1,67 @@
 # Changelog
 
+## [2.7.6] - 2026-12-14
+
+### Fixed
+- `jekyll serve` on macOS no longer stops watching for changes with `Encoding::CompatibilityError: incompatible character encodings: ASCII-8BIT and UTF-8` when a folder with an Arabic name changes (`_plugins/watch_arabic_paths.rb`)
+
+## [2.7.5] - 2026-12-14
+
+### Changed
+- `أُمّ` (mother) and its plural `أُمَّهَـٰت` have their own page, `أمّ` (heading أ مّ), apart from أ م م (`أُمَّة`, `أُمَم`, `إِمَام`, `أَىِٕمَّة`) and from the particle `أَم` (or); 34 occurrences moved
+- Root headings keep a shadda on its letter
+- Irregular words: a feminine ت before a pronoun is looked up with its ة first (`أُمَّتُكُمۡ` is `أُمَّة`), and a short word ending in a doubled letter keeps its entry before a pronoun (`أُمِّهِۦ`)
+
+## [2.7.4] - 2026-12-14
+
+### Fixed
+- `وَٱخۡشَوۡنِی` is وَ + `اخش` + `ونی`, root خشی: the imperative اِفْعَوْا, which drops its final ی before و, had no weight. Same for `وَٱخۡشَوۡنِ`, `فَٱخۡشَوۡهُمۡ`, `وَٱخۡشَوۡا۟`, `فَٱسۡعَوۡا۟` (سعی), `وَٱرۡعَوۡا۟` (رعی), `ٱصۡلَوۡهَا`
+- `تَخۡشَىٰ`, `نَخۡشَىٰ`, `تَرۡضَىٰ`, `تَسۡعَىٰ`, `تَهۡوَىٰ`, `تُجۡزَىٰ` … are verbs of خشی, رضی, سعی, هوی, جزی …; they were read as nouns on فَعْلَى with invented roots (تخش, ترض). Between equally good weights of one stem, a known root now wins
+- نعل, عرو, عری and صغو added to the common roots
+
+### Added
+- Tests for the above
+
+## [2.7.3] - 2026-12-14
+
+### Fixed
+- `أُمَّهَـٰت` (mothers) is the plural of `أُمّ` and is now on the page of أمم (its ه was read as a radical: أمه)
+
+### Added
+- Tests for `أُمَّهَـٰت` and for `أُمُّ ٱلۡكِتَـٰبِ` = أم + كتاب
+
+## [2.7.2] - 2026-12-14
+
+### Fixed
+- `أَىِٕمَّةࣰ` and `أَىِٕمَّةَ` are the same form of أمم: with tanwin the أ was taken for the question prefix, because the plural أَفِعَّة (أَفْعِلَة of a doubled root) was only known as a verb weight
+- The other plurals of this weight: `أَذِلَّة` (ذلل), `أَعِزَّة` (عزز), `أَكِنَّة` (كنن), `أَشِحَّة` (شحح), `أَجِنَّة` (جنن) keep their أ, and `ٱلۡأَهِلَّةِ`, which was not recognised, gets its root هلل
+
+## [2.7.1] - 2026-12-14
+
+### Fixed
+- `هُنَالِكَ` is the same word as `هُنَا` (it was read as a noun هنال + ك with the root هنل), and so is `هَـٰهُنَا` (was هاه + نا, root هوه): all 13 occurrences are now on the page of the particle هنا, with tests
+
+## [2.7.0] - 2026-12-14
+
+### Changed
+- The Bismillah is verse 1 of every surah, with its own page (`/surah/2/1/`), and the verses after it move up by one (`الۤمۤ` is 2:2); Al-Fatihah already started with it and At-Tawbah has none, so both keep their numbering
+- 6,348 verses instead of 6,236; the 112 opening Bismillahs are verses, so the word index counts them
+- Verse links shared before this version point one verse earlier than they did (except in Al-Fatihah and At-Tawbah)
+- Surah numbering is computed once by the generator (`number_surah_verses`) and written to `_data/surahs.json`; the home page search, random verse and "Previous" links read it instead of their own hardcoded lists
+
+### Removed
+- `hasBismillah` front matter and the unnumbered Bismillah above verse 1
+
+## [2.6.1] - 2026-12-14
+
+### Fixed
+- The Bismillah opening a surah is no longer part of its first verse (2:1 is only `الۤمۤ`): it was split from `verseText`, but the displayed words were still built from the whole line
+- At-Tin (95) and Al-Qadr (97), which write it `بِّسۡمِ` with a shadda, now get their Bismillah split off and shown above the verse like the other surahs
+- The word index no longer counts these 112 opening Bismillahs (الله 2,962 → 2,850, رحم 563 → 339, بسم 116 → 4); Al-Fatihah 1:1, where it is the verse itself, and An-Naml 27:30 still count
+
+### Added
+- `split_leading_bismillah` in `lib/arabic_utils.rb`, with tests
+
 ## [2.6.0] - 2026-12-14
 
 ### Added

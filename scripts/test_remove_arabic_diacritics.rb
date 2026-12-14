@@ -348,6 +348,71 @@ class TestRemoveArabicDiacritics < Test::Unit::TestCase
     ])
   end
 
+  def test_geminate_plural_afilla_keeps_its_hamza_with_and_without_tanwin
+    # أَفِعَّة (أَفْعِلَة of a doubled root): the أ belongs to the weight, it is not the question prefix أَ
+    assert_word_analyses([
+      ["أَىِٕمَّةَ", [], "أءمة", "ة", "أمم"],
+      ["أَىِٕمَّةࣰ", [], "أءمة", "ة", "أمم"],
+      ["أَعِزَّةَ", [], "أعزة", "ة", "عزز"],
+      ["أَعِزَّةٍ", [], "أعزة", "ة", "عزز"]
+    ])
+    assert_equal(%w[أ], analyze_arabic_word("أَءِذَا")[:proclitics], "here the أَ is the question prefix")
+  end
+
+  def test_defective_imperative_drops_its_final_radical_before_waw
+    # اِفْعَوْا: the ی of خشی is gone before the plural و, with or without a pronoun (نِی may lose its ی)
+    assert_word_analyses([
+      ["وَٱخۡشَوۡنِی", %w[و], "اخش", "ونی", "خشی"],
+      ["وَٱخۡشَوۡنِ", %w[و], "اخش", "ون", "خشی"],
+      ["فَٱخۡشَوۡهُمۡ", %w[ف], "اخش", "وهم", "خشی"],
+      ["وَٱخۡشَوۡا۟", %w[و], "اخش", "وا", "خشی"],
+      ["فَٱسۡعَوۡا۟", %w[ف], "اسع", "وا", "سعی"],
+      ["وَٱرۡعَوۡا۟", %w[و], "ارع", "وا", "رعی"]
+    ])
+  end
+
+  def test_known_root_wins_over_an_equally_good_unknown_one
+    # تَفْعَلُ of a root ending in ی looks like the noun weight فَعْلَى
+    {
+      "تَخۡشَىٰ" => "خشی", "نَخۡشَىٰۤ" => "خشی", "تَرۡضَىٰ" => "رضی", "تَسۡعَىٰ" => "سعی", "تُجۡزَىٰ" => "جزی",
+      "تَعۡرَىٰ" => "عری", "بِٱلۡعَرَاۤءِ" => "عری", "فَتَرۡدَىٰ" => "ردی", "فَتُكۡوَىٰ" => "كوی", "وَلِتَصۡغَىٰۤ" => "صغو",
+      "ٱلتَّقۡوَىٰ" => "تقی", "نَّجۡوَىٰ" => "نجو", "ٱلۡمَوۡتَىٰ" => "موت", # real nouns on فَعْلَى
+      "أَبۡكَمُ" => "بكم", "نَعۡلَیۡكَ" => "نعل", "أَرَادَا" => "رود", "بِٱلۡعُرۡوَةِ" => "عرو" # not أب + كم, not a verb from علو
+    }.each { |word, root| assert_equal(root, remove_arabic_diacritics(word), word) }
+  end
+
+  def test_umm_al_kitab_is_umm_and_kitab
+    assert_equal("أم كتاب", remove_arabic_diacritics("أُمُّ ٱلۡكِتَـٰبِ", root: false))
+    assert_equal("أمّ كتب", remove_arabic_diacritics("أُمُّ ٱلۡكِتَـٰبِ"))
+  end
+
+  def test_umm_and_its_plural_ummahat_are_kept_apart_from_umma
+    # mother is أمّ, with the shadda: neither أمم (nation, leader) nor the particle أَم (or)
+    assert_word_analyses([
+      ["أُمُّ", [], "أم", "", "أمّ"],
+      ["وَأُمَّهُۥ", %w[و], "أم", "ه", "أمّ"],
+      ["وَأُمِّیَ", %w[و], "أم", "ی", "أمّ"],
+      ["فَلِأُمِّهِ", %w[ف ل], "أم", "ه", "أمّ"],
+      ["وَأُمَّهَـٰتُ", %w[و], "أمهات", "", "أمّ"],
+      ["أُمَّهَـٰتُكُمۡ", [], "أمهات", "كم", "أمّ"],
+      ["أُمَّةࣱ", [], "أمة", "", "أمم"],
+      ["أُمَّتُكُمۡ", [], "أمة", "تكم", "أمم"],
+      ["أُمَمࣲ", [], "أمم", "", "أمم"],
+      ["إِمَامࣰا", [], "إمام", "", "أمم"],
+      ["أَمۡ", [], "أم", "", "أم"]
+    ])
+    assert_equal("أید", remove_arabic_diacritics("أَیَّدَكَ"), "a doubled first letter proves nothing: not أَ + ید + ك")
+  end
+
+  def test_hunalika_is_the_same_word_as_huna
+    # "there" and "here": هُنَا with the ل + ك of distance or the هَا of attention, not a noun with the pronoun ك or نا
+    %w[هُنَا هُنَالِكَ هُنَاكَ هَـٰهُنَا هَـٰهُنَاۤ هَـٰهُنَاۗ هنا هنالك].each do |word|
+      analysis = analyze_arabic_word(word)
+      assert_equal([:particle, "هنا", "هنا", ""], analysis.values_at(:kind, :root, :stem, :suffix), word)
+    end
+    assert_equal("أله", remove_arabic_diacritics("وَإِلَـٰهُنَا"), "إله + نا only looks like هُنَا")
+  end
+
   def test_particles_and_special_words
     assert_equal("على", remove_arabic_diacritics("عَلَىٰ"), "particles have no root")
     assert_equal("الذین", remove_arabic_diacritics("وَٱلَّذِینَ"))
@@ -355,6 +420,45 @@ class TestRemoveArabicDiacritics < Test::Unit::TestCase
     assert_equal("الم", remove_arabic_diacritics("الۤمۤ"), "disjointed letters are kept")
     assert_equal("أنس", remove_arabic_diacritics("ٱلنَّاسِ"), "irregular ناس")
     assert_equal("", remove_arabic_diacritics(""))
+  end
+
+  # --- Bismillah before the first verse of a surah ---
+
+  QURAN_LINES = File.readlines(File.join(__dir__, '..', 'quran-uthmani.txt'), encoding: 'utf-8', chomp: true).map(&:strip)
+
+  def test_bismillah_is_split_from_the_first_verse
+    assert_equal([QURAN_LINES.first, "الۤمۤ"], split_leading_bismillah(QURAN_LINES[7]), "Al-Baqarah")
+    # At-Tin and Al-Qadr write بِّسۡمِ with a shadda, assimilated to the end of the surah before; it is kept as written
+    [6099, 6126].each do |line_number|
+      leading_bismillah, verse_text = split_leading_bismillah(QURAN_LINES[line_number - 1])
+      assert_equal(QURAN_LINES.first.sub("\u0628\u0650", "\u0628\u0651\u0650"), leading_bismillah, "line #{line_number}")
+      assert_equal("#{leading_bismillah} #{verse_text}", QURAN_LINES[line_number - 1])
+    end
+  end
+
+  def test_bismillah_is_verse_1_of_every_surah_but_at_tawbah
+    surah_data = [["Al-Fatihah", 7], ["Al-Baqarah", 286], ["Aal-E-Imran", 200], ["An-Nisa", 176], ["Al-Ma'idah", 120],
+                  ["Al-An'am", 165], ["Al-A'raf", 206], ["Al-Anfal", 75], ["At-Tawbah", 129]]
+    surahs = number_surah_verses(surah_data, QURAN_LINES)
+    assert_equal([QURAN_LINES[0], QURAN_LINES[1]], surahs[0][:verses].first(2), "Al-Fatihah already starts with it")
+    assert_equal([QURAN_LINES[0], "الۤمۤ", QURAN_LINES[8]], surahs[1][:verses].first(3), "Al-Baqarah 2:1, 2:2, 2:3")
+    assert_equal(QURAN_LINES[1235], surahs[8][:verses].first, "At-Tawbah has no Bismillah")
+    assert_equal([7, 287, 201, 177, 121, 166, 207, 76, 129], surahs.map { |surah| surah[:verse_count] })
+    assert_equal([1, 8, 295, 496, 673, 794, 960, 1167, 1243], surahs.map { |surah| surah[:start_verse] })
+    assert_equal([7, 294], surahs.first(2).map { |surah| surah[:end_verse] })
+  end
+
+  def test_bismillah_that_is_a_verse_or_inside_one_is_kept
+    al_fatihah_first_verse = QURAN_LINES.first
+    assert_equal([nil, al_fatihah_first_verse], split_leading_bismillah(al_fatihah_first_verse), "Al-Fatihah 1:1 is the Bismillah itself")
+    at_tawbah_first_verse = QURAN_LINES[1235]
+    assert_equal([nil, at_tawbah_first_verse], split_leading_bismillah(at_tawbah_first_verse), "At-Tawbah has none")
+    an_naml_verse_30 = QURAN_LINES[3188]
+    assert_equal([nil, an_naml_verse_30], split_leading_bismillah(an_naml_verse_30), "An-Naml 27:30 quotes it")
+  end
+
+  def test_every_surah_but_al_fatihah_and_at_tawbah_opens_with_a_bismillah
+    assert_equal(112, QURAN_LINES.count { |line| split_leading_bismillah(line).first })
   end
 
   def test_analyze_arabic_word_reports_prefixes_stem_and_postfix

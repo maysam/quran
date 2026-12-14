@@ -118,15 +118,46 @@
 - [x] Tested in the browser with intercepted relay calls: accepted, rejected, rate limited, offline; desktop and mobile
 - [ ] Set `relay_callback_token` in `_config.yml` (the button is left out until then)
 
+### Corrections: Bismillah Is Not Part of the First Verse
+- [x] Verse words and word index are built from the verse without its opening Bismillah (112 surahs)
+- [x] At-Tin and Al-Qadr (`بِّسۡمِ` with a shadda) recognised as well
+- [x] Al-Fatihah 1:1 stays the Bismillah itself; verse numbering unchanged; tests added
+
+### Bismillah as Verse 1 of Every Surah
+- [x] Numbered as verse 1 with its own page in all surahs but At-Tawbah; following verses move up by one (6,348 verses)
+- [x] Surah numbering in `_data/surahs.json`, read by the home page search, random verse and verse navigation
+- [x] All generated verse pages, links and counts checked; tests added
+
+### Corrections: هنالك
+- [x] `هُنَالِكَ`, `هُنَاكَ` and `هَـٰهُنَا` are the particle هنا; tests added
+
+### Corrections: أئمة
+- [x] `أَىِٕمَّةَ` and `أَىِٕمَّةࣰ` are one form (أمم); weight أَفِعَّة added for nouns, which also fixes أذلة، أعزة، أكنة، أشحة، أجنة، أهلة; tests added
+
+### Corrections: أم الكتاب، أمهات
+- [x] `أُمُّ ٱلۡكِتَـٰبِ` = أم + كتاب and `أَبَشَّرۡتُمُونِی` → بشر verified (the live site still ran the previous version)
+- [x] `أُمَّهَـٰت` joined أم under أمم; tests added
+
+### Corrections: واخشونی
+- [x] `وَٱخۡشَوۡنِی` → خشی with the whole family of اِفْعَوْا imperatives (weight `اِفْعَ` before و)
+- [x] `تَخۡشَىٰ` and the other تَفْعَلُ verbs ending in ی no longer get invented roots (known root wins a tie of the same split)
+- [x] Every distinct word compared before and after; tests added
+
+### Corrections: أم / أمم
+- [x] `أُمّ` and its plural `أُمَّهَـٰت` on their own page `أمّ`, not mixed with أ م م (أمة، إمام) nor with the particle أَم; tests added
+
+### Fix `jekyll serve` Watcher Crash
+- [x] Reproduced the encoding error on a small site with Arabic folder names and fixed it in `_plugins/watch_arabic_paths.rb`
+
 ## Current Prompt
-**Task**: allow users to click a button to report a problem for a page to relay.codehospital.com
-- `_includes/report-problem.html` + `assets/js/report-problem.js`, styles in `assets/css/style.css`, token in `_config.yml`
+**Task**: `jekyll serve` fails with "incompatible character encodings: ASCII-8BIT and UTF-8" in listen-worker_thread
+- rb-fsevent reports changed folders as raw bytes; the plugin marks them as UTF-8 (macOS only)
 
 ## Project Structure
 ```
 /Users/maysam/Workspace/aralel/indented/
 ├── _layouts/            # Jekyll layouts (default, verse, word)
-├── _verses/             # 6,236 verse markdown files (Jekyll collection)
+├── _verses/             # 6,348 verse markdown files (Jekyll collection)
 ├── _words/              # ~2,400 root/particle pages (Jekyll collection)
 ├── words/               # Paginated letter pages
 │   ├── 1569/           # Letter ء pages

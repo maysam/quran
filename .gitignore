@@ -14,6 +14,7 @@ _verses/
 _words
 words
 _data/words.json
+_data/surahs.json
 
 # Environment
 .env
