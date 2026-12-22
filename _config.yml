@@ -21,6 +21,8 @@ collections:
   words:
     output: true
     permalink: /:path/
+  books:
+    output: true
 
 # Plugins
 plugins:
@@ -35,6 +37,7 @@ exclude:
   - .eleventy.js
   - scripts/
   - quran-uthmani.txt
+  - sources/
   - README.md
   - .gitignore
   - CHANGELOG.md

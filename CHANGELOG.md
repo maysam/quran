@@ -1,5 +1,67 @@
 # Changelog
 
+## [2.12.0] - 2026-12-22
+
+### Changed
+- Filtering a root by a word form now applies to the books as well. The form chips list the forms found in the Quran, Nahj al-Balagha, al-Kafi and al-Faqih with their counts in all of them (before: Quran only, so a form used only in the books had no chip). On a form's page the tabs give that form's count in each book, and after its Quran verses come its first 5 lines in Nahj al-Balagha, al-Kafi and al-Faqih, with only that form highlighted
+- From Nahj al-Balagha's list of a root, a form chip leads to that form's Nahj al-Balagha lines (`/words/<root>/<form>/#nahj`)
+- A form found only once in all the books has no page; its chip leads straight to the verse or line (7,500 forms)
+- Form pages (17,003, before 5,405) are left out of the sitemap, which keeps the root pages: 43,272 addresses. The site is 912 MB (805 MB before), under GitHub Pages' 1 GB; the book samples on form pages are kept to 5 per book for that reason, and Nahj al-Balagha's full lists stay on the root pages only
+
+## [2.11.1] - 2026-12-22
+
+### Fixed
+- A verse, sentence or chain of narrators holding a word more than once was listed once for every occurrence on the root, word-form, Nahj al-Balagha and name pages; it is now listed once, with every occurrence highlighted in it. The counts ("appears N times") still count every occurrence of the word
+
+## [2.11.0] - 2026-12-22
+
+### Added
+- Every narrator of the chains of narrators of al-Kafi and al-Faqih has their own page at `/names/<narrator>/` with every chain they appear in, the narrator highlighted: 4,455 narrators (علي بن إبراهيم، محمد بن يحيى، ابن أبي عمير، زرارة، محمد بن مسلم …), listed by frequency at `/narrators/`
+- In each chain of narrators every narrator links to their page (dotted underline); before, only the names of the curated list were linked
+- Chains are cut at عَنْ / وَعَنْ, commas, a separate or joined وَ between two narrators (مُحَمَّدِ بْنِ مُسْلِمٍ وَالْحُسَيْنِ، أَبِي بَصِيرٍ وَزُرَارَةَ), a kunya right after a complete name (سَأَلَ لَيْثٌ اَلْمُرَادِيُّ أَبَا عَبْدِ اَللَّهِ), the verbs of narrating and the honorifics. أُمِّهِ فَاطِمَةَ … / أَخِيهِ مُوسَى … keep the name; أَبِيهِ، رَجُل، عِدَّةٌ مِنْ أَصْحَابِنَا، غَيْرِ وَاحِدٍ، عَمَّنْ أَخْبَرَهُ get no page; the text after a chain (فِي الرَّجُلِ …) is not taken for a narrator
+- One page per name across spellings and cases (أَبُو / أَبِي / أَبَا، ابْن / بْن، عبدالله / عَبْدِ اللَّهِ), titled with its most frequent spelling; a narrator whose name is in the curated list (أبو عبد الله، ابن أبي عمير) shares that page
+- `lib/narrators.rb`, tests in `scripts/test_narrators.rb`
+
+### Changed
+- The `/names/` index lists the names found in the texts and links to `/narrators/`; narrator pages say how many chains they appear in
+- Narrators found in fewer than 3 chains are left out of the sitemap (still linked from `/narrators/` and their hadiths), which keeps it at 48,677 addresses, under the 50,000 limit. The site is 805 MB (736 MB before)
+
+## [2.8.3] - 2026-12-22
+
+### Fixed
+- `عَصَاهُ`, `عَصَاكَ`, `عَصَایَ` (the staff) are from عصو, not عصه / عصك; the verb `عَصَىٰ` (disobeyed) keeps عصی
+
+## [2.10.0] - 2026-12-22
+
+### Added
+- Names and titles of several words have their own page at `/names/<name>/` with every occurrence, and an index at `/names/` (linked from the word index): أمير المؤمنين، رسول الله، علي بن أبي طالب، the frequent kunyas (أبو عبد الله، أبو جعفر، أبو الحسن، أبو بصير …), narrators named after their father's kunya (ابن أبي عمير، ابن أبي نجران …), and in the Quran بنو إسرائيل، ذو القرنين، ذو الكفل، ذو النون، أبو لهب
+- Their words link to the name's page as one link instead of to their roots, and are no longer counted on the root pages (in the Quran too: رسول in رَسُولُ ٱللَّهِ is no longer under ر س ل)
+- Names in the chains of narrators are linked and counted as well; the other words of a chain stay plain
+- A name matches in every case and spelling (أَبُو / أَبِي / أَبَا, Uthmani and plain spelling) and with a prefix on its first word (وَ، فَ، بِ، لِ، كَ، يَا، وَبِ، وَلِ …). A kunya right after بن/ابن is the father's name inside a longer name (أحمد بن أبي عبد الله) and is not linked; «أَبِي» meaning "my father" (بِأَبِي أَنْتَ) is not a name, and عَلَى is not علي
+- The list is in `lib/names.rb` (`NAME_ENTRIES`, `NAME_KUNYAS`, `NAME_IBN_KUNYAS`); tests in `scripts/test_names.rb`
+- The "All names" link on a name page keeps the interface font (`.word-content a.ui-link`)
+
+### Fixed
+- In al-Kafi and al-Faqih, ثُمَّ and a separate وَ / فَ before a speech verb (ثُمَّ قَالَ، وَ قَالَ) now start the new line with it instead of ending the line before it; 1,156 lines ended in ثُمَّ and 547 in وَ (`HADITH_TURN_CONNECTIVES` in `lib/text_units.rb`)
+- ثُمَّ written onto the word before it in the source (بَعْدِهِثُمَّ، ذَلِكَثُمَّ: 42 places in al-Kafi and al-Faqih) is separated again before splitting (`separate_glued_words`), so these joined words no longer get root pages of their own (/words/بعدهثم/ and 37 others are gone)
+- The al-Kafi and al-Faqih samples on root pages are now linked word by word like the Quran and Nahj al-Balagha occurrences. Each sample shows 10 words on each side of the root, with … where the line was cut (`html_word_window`, `HADITH_SAMPLE_RADIUS`); its caption leads to the whole line. The site is 736 MB (776 MB before)
+
+## [2.9.0] - 2026-12-22
+
+### Added
+- **Nahj al-Balagha** (`/nahj/`): 241 sermons, 79 letters, 480 sayings in Subhi al-Salih's numbering, split at the end of each sentence into 2,657 sentences, each with its own page (`/nahj/sermon/1/2/`) and every word linked to its root. Text from WWGTX/NahjulBalaghah; sayings 471–480, missing there, from OpenShiaLib/nahj-al-balagha (Subhi al-Salih edition)
+- **Al-Kafi** (`/kafi/`, 8 volumes, 14,245 hadiths) and **Man La Yahduruhu al-Faqih** (`/faqih/`, 5 volumes, 6,323 hadiths) from Thaqalayn (CC BY 4.0, credited with a link and the list of changes on every page): one page per hadith with its chain of narrators set apart and its text in short lines, and contents pages per volume
+- Root pages have tabs for the Quran, Nahj al-Balagha, al-Kafi and al-Faqih with their counts; every occurrence in Nahj al-Balagha is listed at `/words/<root>/nahj/`, and for the hadith books the first 20 lines are shown with the count (the chains of narrators are not counted). Roots that occur only in these books have pages too (7,817 roots in all, before 2,066)
+- `scripts/fetch-sources.rb` downloads the three texts from pinned commits into `sources/*.json.gz`; `lib/text_units.rb` holds the splitting rules, tested in `scripts/test_text_units.rb`
+- Menu links and an "Other Books" section on the home page; page descriptions (`<meta name="description">`) and page titles named after the book
+
+### Changed
+- Quran verses are shown in lines, one under the other, after the pause marks ۚ ۗ ۘ (verse numbers and addresses unchanged)
+- Later pages of long occurrence lists are left out of the sitemap, which keeps it under 50,000 addresses
+
+### Fixed
+- The 289 verses with `ٱلَّذِی` linked to `/words/الذی/`, a page that did not exist: an old step merged every root starting with ال into the same root without it (الذی into ذی). The step is removed; الذی has its page again and ذی keeps only its own words
+
 ## [2.8.2] - 2026-12-22
 
 ### Fixed

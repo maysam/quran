@@ -435,6 +435,13 @@ class TestRemoveArabicDiacritics < Test::Unit::TestCase
     %w[بَیِّنَةࣲ بَیَانࣱ تَبَیَّنَ].each { |word| assert_equal(:root, analyze_arabic_word(word)[:kind], word) }
   end
 
+  def test_asa_the_staff_is_from_asw
+    assert_prefix_postfix_root([
+      ["عَصَاهُ", [], "ه", "عصو"], ["عَصَاكَۖ", [], "ك", "عصو"], ["بِّعَصَاكَ", %w[ب], "ك", "عصو"], ["عَصَایَ", [], "ی", "عصو"],
+      ["عَصَیۡتُ", [], "ت", "عصی"], ["وَعَصَىٰ", %w[و], "", "عصی"] # the verb "disobeyed" keeps its own root
+    ])
+  end
+
   def test_istakana_is_from_sakan
     assert_prefix_postfix_root([["ٱسۡتَكَانُوا۟ۗ", [], "وا", "سكن"], ["ٱسۡتَكَانُوا۟", [], "وا", "سكن"]])
   end

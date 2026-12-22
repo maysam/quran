@@ -1,0 +1,34 @@
+---
+layout: default
+---
+{%- comment -%}
+  One sentence of Nahj al-Balagha or one hadith, shown like a verse. Written by lib/books.rb, which sets:
+  heading, subheading (Arabic) or subheading_text, navigation (HTML), number, text_class, links
+  ([{url, label, external}]; a link without url is shown disabled) and source_note (HTML).
+{%- endcomment -%}
+<article class="verse-page text-unit">
+  <div class="verse-header">
+    <h1>{{ page.heading }}</h1>
+    {% if page.subheading and page.subheading != "" %}<p class="book-item-title" lang="ar" dir="rtl">{{ page.subheading }}</p>{% endif %}
+    {% if page.subheading_text %}<p class="surah-info">{{ page.subheading_text }}</p>{% endif %}
+  </div>
+
+  {{ page.navigation }}
+
+  <div class="verse-container">
+    <div class="verse-number">{{ page.number }}</div>
+    <div class="verse-text {{ page.text_class }}" lang="ar" dir="rtl">{{ content }}</div>
+  </div>
+
+  <div class="surah-navigation">
+    {% for link in page.links %}
+      {% if link.url %}
+        <a href="{{ link.url }}" class="surah-nav-link"{% if link.external %} target="_blank" rel="noopener"{% endif %}>{{ link.label }}</a>
+      {% else %}
+        <span class="surah-nav-link disabled">{{ link.label }}</span>
+      {% endif %}
+    {% endfor %}
+  </div>
+
+  {% if page.source_note %}<p class="source-note">{{ page.source_note }}</p>{% endif %}
+</article>

@@ -149,18 +149,69 @@
 ### Fix `jekyll serve` Watcher Crash
 - [x] Reproduced the encoding error on a small site with Arabic folder names and fixed it in `_plugins/watch_arabic_paths.rb`
 
+### Nahj al-Balagha, al-Kafi and al-Faqih; Long Texts in Short Lines
+Request: "متن نهج البلاغه رو هم اضافه کن. متن های طولانی رو به جمله های کوتاه تر جدا کن تا شبیه ایه های قران بشه" — then also al-Kafi and Man La Yahduruhu al-Faqih (asked for from shialibrary.com; its terms forbid scraping and republishing, so taken from Thaqalayn, CC BY 4.0)
+- [x] Sources: WWGTX/NahjulBalaghah (+ sayings 471–480 from OpenShiaLib), Thaqalayn for al-Kafi and al-Faqih; `scripts/fetch-sources.rb` → `sources/*.json.gz`
+- [x] Nahj al-Balagha: Subhi al-Salih numbering, split only at sentence ends, one page per sentence, contents and item pages
+- [x] Hadith: chain of narrators set apart, text split at sentence ends and speaker changes, one page per hadith, contents per volume
+- [x] Quran verses shown in lines after ۚ ۗ ۘ (every verse that has them; numbering unchanged)
+- [x] Shared root index: tabs per book; Nahj al-Balagha listed in full, hadith books as count + first 20 lines (full lists would exceed GitHub Pages' 1 GB)
+- [x] Fixed the missing `/words/الذی/` page (old ال merge removed)
+- [x] Tests (`scripts/test_text_units.rb`), README, CHANGELOG; site built (≈720 MB, ≈55,000 pages) and checked in the browser
+- [ ] Root analysis is tuned to the Quran: words found only in the other books get wrong roots more often (مدحته → دحت, لصفته → صفت)
+
+### Names of Several Words
+Request: "names like أَمِيرَ الْمُؤْمِنِينَ and أَبُو عَبْدِ الله should have their own page, we dont need their roots"
+- [x] Curated list in `lib/names.rb`: titles, frequent kunyas, ابن أبي … narrators, Quran names (بنو إسرائيل، ذو القرنين …)
+- [x] One link per name to `/names/<name>/`, every occurrence listed; names index at `/names/`
+- [x] Words of names left out of the root counts (Quran included); names in chains of narrators linked and counted
+- [x] Matching across cases, spellings and prefixes; kunya after بن/ابن and «أبي» = "my father" excluded; tests in `scripts/test_names.rb`
+
+### A Page for Every Narrator
+Request: "all the narators should have their own pages"
+- [x] `lib/narrators.rb` cuts each chain of narrators of al-Kafi and al-Faqih into narrators; unnamed people (أبيه، رجل، عدة من أصحابنا) skipped
+- [x] One page per narrator at `/names/<narrator>/` (spellings and cases joined, curated names shared), every chain listed; list at `/narrators/`
+- [x] Narrators linked in every chain on the hadith pages; rare narrators (< 3 chains) out of the sitemap to stay under 50,000 addresses
+- [x] Tests (`scripts/test_narrators.rb`), README, CHANGELOG; regenerated, built (805 MB), checked in the browser
+- [ ] A page is per name, not per person: short names (علي، أحمد، حماد) mix different people; telling them apart needs a narrator database (rijal)
+
+### Lines Listed Once
+Request: "when a word is repeated more than once in a sentense, it's repeated for every occurance in the page, but it has to be there only once"
+- [x] `write_occurrence_pages` lists each line (verse, sentence, chain) once, every occurrence highlighted; counts unchanged
+- [x] Regenerated; no list among the 30,994 pages repeats a line
+
+### Form Filter Covers the Books
+Request: "when filtering by form, the filter should apply to the books too"
+- [x] Book index keeps each word's form; chips cover all sources; form pages show the form's counts per book and its first 5 lines in each book
+- [x] Forms found once link straight to their line; form pages out of the sitemap; site 912 MB (a full per-form list in every book would pass 1.1 GB)
+- [x] Regenerated, built, checked in the browser
+- [ ] Full per-form lists in Nahj al-Balagha (not only 5 lines) would need about 150 MB more
+
 ## Current Prompt
-**Task**: "بِأَنَّهُمۡ is not from ب ی ن — learn to exclude all these grammatical errors"
-- Particle `أَنَّ` may follow بِ/لِ before a pronoun; found the whole class by auditing the 21,106 distinct words (426 had no weight at all)
-- Fixed by class (energetic nun, two pronouns, dental ت, geminate derived forms, doubled ی, imperatives, passives, emphatic لَ, names and loanwords, short weak words)
-- Added a corpus-wide test: only 4 known words may stay unanalysed
+**Task**: "when filtering by form, the filter should apply to the books too" — done (see "Form Filter Covers the Books")
+
+**Task**: "when a word is repeated more than once in a sentense, it's repeated for every occurance in the page, but it has to be there only once" — done (see "Lines Listed Once")
+
+**Task**: "all the narators should have their own pages" — done (see "A Page for Every Narrator")
+
+**Task**: "names like أَمِيرَ الْمُؤْمِنِينَ and أَبُو عَبْدِ الله should have their own page, we dont need their roots"
+- Asked first: which names (curated list), isnad (linked too), Quran (included), name page (every occurrence)
+
+**Task**: "in many places i see ثُمَّ connected to the word before it"
+- [x] The text had its spaces; the hadith splitter broke the line before قَالَ and left ثُمَّ / وَ at the end of the line before. Connectives before a speech verb now move to the new line
+
+**Task**: "in /words/بعدهثم/ the words in books are not clickable like quran"
+- [x] بعدهثم was ثُمَّ glued to the word before it in the source: separated before splitting
+- [x] Hadith samples on root pages are linked word by word, cut to 10 words around the root to keep the site under 1 GB
 
 ## Project Structure
 ```
 /Users/maysam/Workspace/aralel/indented/
 ├── _layouts/            # Jekyll layouts (default, verse, word)
 ├── _verses/             # 6,348 verse markdown files (Jekyll collection)
-├── _words/              # ~2,400 root/particle pages (Jekyll collection)
+├── _books/              # ~24,000 pages of Nahj al-Balagha, al-Kafi, al-Faqih (Jekyll collection)
+├── sources/             # Texts of the books (json.gz, from scripts/fetch-sources.rb)
+├── _words/              # ~7,800 root/particle pages (Jekyll collection)
 ├── words/               # Paginated letter pages
 │   ├── 1569/           # Letter ء pages
 │   │   ├── index.html  # Page 1
@@ -184,3 +235,4 @@
 - `ruby scripts/generate-verses.rb` - Generate all content (verses, words, alphabet, letter pages)
 - `bundle exec jekyll serve` - Run dev server at http://localhost:4000
 - `bundle exec jekyll build` - Build static site to _site/
+

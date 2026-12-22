@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{{ page.title }} - The Holy Quran</title>
+  <title>{{ page.title }} - {{ page.site_section | default: site.title }}</title>
+  <meta name="description" content="{{ page.description | default: site.description | strip_html | escape }}">
   <link rel="stylesheet" href="/assets/css/style.css">
   <!-- Fonts are self-hosted in /assets/fonts/ via @font-face in style.css -->
 </head>
@@ -12,6 +13,9 @@
     <nav>
       <a href="/">Home</a>
       <a href="/surahs/">Surahs</a>
+      <a href="/nahj/">Nahj al-Balagha</a>
+      <a href="/kafi/">Al-Kafi</a>
+      <a href="/faqih/">Al-Faqih</a>
       <a href="/words/">Words</a>
       <a href="/random">Random Verse</a>
       <a href="/admin/">Admin</a>

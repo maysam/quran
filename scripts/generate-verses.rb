@@ -1,6 +1,8 @@
 require 'fileutils'
 require 'json'
 require_relative '../lib/arabic_utils'
+require_relative '../lib/text_units'
+require_relative '../lib/books'
 
 # Generate a URL-safe slug for a word (use word directly as slug)
 def word_to_slug(word)
@@ -26,41 +28,94 @@ end
 
 # The word forms of a root as filter links: "All" leads back to the root page and each form to the
 # list of its own occurrences (/words/<root>/<form>/); the list being shown is marked active
-def word_forms_filter_html(root_slug, word_forms, total_occurrences, active_form)
+# The form chips of a root: "All" and each form with its number of occurrences in the Quran and the books
+# together. A chip leads to the form's page (/words/<root>/<form>/); from Nahj al-Balagha's list, to the form's
+# Nahj al-Balagha lines on it (#nahj) when it occurs there. A form found only once has no page
+# and leads to its line (single_paths: form => address of the line)
+def word_forms_filter_html(root_slug, word_forms, total_occurrences, active_form, nahj_forms: nil, single_paths: {})
   if word_forms.length < 2
     only_form, only_form_count = word_forms.first
     return "<p class=\"word-forms\" lang=\"ar\"><span class=\"word-form active\">#{only_form} <small>#{only_form_count}</small></span></p>"
   end
 
-  all_forms_link = "<a href=\"/words/#{root_slug}/\" class=\"word-form all#{' active' if active_form.nil?}\">All <small>#{total_occurrences}</small></a>"
+  nahj_suffix = ->(form) { nahj_forms && form.nil? ? 'nahj/' : (nahj_forms&.include?(form) ? '#nahj' : '') }
+  all_forms_link = "<a href=\"/words/#{root_slug}/#{nahj_suffix.call(nil)}\" class=\"word-form all#{' active' if active_form.nil?}\">All <small>#{total_occurrences}</small></a>"
   form_links = word_forms.map do |form, form_count|
-    "<a href=\"/words/#{root_slug}/#{form}/\" class=\"word-form#{' active' if form == active_form}\">#{form} <small>#{form_count}</small></a>"
+    href = single_paths[form] || "/words/#{root_slug}/#{form}/#{nahj_suffix.call(form)}"
+    "<a href=\"#{href}\" class=\"word-form#{' active' if form == active_form}\">#{form} <small>#{form_count}</small></a>"
   end
   "<p class=\"word-forms\" lang=\"ar\">#{([all_forms_link] + form_links).join(' ')}</p>"
 end
 
 OCCURRENCES_PER_PAGE = 20
 
+# Tabs above a root's occurrences: the Quran and each book with its number of occurrences. The Quran and Nahj
+# al-Balagha have lists of their own (/words/<root>/ and /words/<root>/nahj/); the hadith books show samples
+# at the end of the root's first page (/words/<root>/#kafi).
+def source_tabs_html(root_slug, quran_count, book_entry, active_key)
+  tabs = [['quran', 'Quran', quran_count, "/words/#{root_slug}/"]]
+  INDEX_BOOKS.each do |book|
+    occurrences = book_entry && book_entry[book[:key]]
+    # a full list (Nahj al-Balagha on a root's page) has a page of its own; samples are at the end of the page
+    full_list = occurrences.is_a?(Array)
+    count = full_list ? occurrences.length : occurrences&.dig(:count).to_i
+    url = full_list ? "/words/#{root_slug}/#{book[:key]}/" : "/words/#{root_slug}/##{book[:key]}"
+    tabs << [book[:key], book[:name], count, url]
+  end
+  links = tabs.map do |key, name, count, url|
+    css_class = "source-tab#{' active' if key == active_key}"
+    count.zero? ? "<span class=\"#{css_class} empty\">#{name} <small>0</small></span>" : "<a href=\"#{url}\" class=\"#{css_class}\">#{name} <small>#{count}</small></a>"
+  end
+  "<p class=\"source-tabs\">#{links.join(' ')}</p>"
+end
+
+# Words shown on each side of the root in a hadith sample; the caption links to the whole line
+HADITH_SAMPLE_RADIUS = 10
+
+# The samples of a root (or of one of its forms) in the books without a full list on the page, shown at the end
+# of its first page
+def hadith_samples_html(root_slug, book_entry, form = nil)
+  return '' unless book_entry
+
+  INDEX_BOOKS.map do |book|
+    counts = book_entry[book[:key]]
+    next '' unless counts.is_a?(Hash) # a full list has a page of its own
+
+    items = counts[:samples].map do |sample|
+      "  <li><span lang=\"ar\" dir=\"rtl\">#{html_word_window(highlight_word_in_verse(sample[:word_text], root_slug, form), HADITH_SAMPLE_RADIUS)}</span>\n    <a href=\"#{sample[:path]}\" class=\"surah-caption\">#{sample[:label]}</a>\n  </li>"
+    end.join("\n")
+    shown = counts[:samples].length
+    note = counts[:count] > shown ? "The first #{shown} of #{counts[:count]} occurrences." : "#{counts[:count]} occurrence#{'s' if counts[:count] != 1}."
+    "<h2 id=\"#{book[:key]}\">#{book[:name]}</h2>\n\n<p class=\"samples-note\">#{note}</p>\n\n<ul>\n#{items}\n</ul>"
+  end.join("\n\n")
+end
+
 # Write occurrences as paginated word pages: page 1 at /words/<url_slug>/ (file _words/<url_slug>.md),
 # later pages at /words/<url_slug>/page/N/ (file _words/<url_slug>/page/N/index.md).
-# Verses highlight the words of highlight_slug (only those of highlight_form, when given).
-# Returns the number of pages written.
-def write_occurrence_pages(words_dir, url_slug, occurrences, title:, word:, root:, form:, header:, highlight_slug:, highlight_form: nil)
-  total_pages = (occurrences.length.to_f / OCCURRENCES_PER_PAGE).ceil
+# Each occurrence is { word_text:, path:, label: }, listed once per path; its words of highlight_slug are highlighted (only those of
+# highlight_form, when given). first_page_footer is added at the end of page 1. A root without occurrences in
+# this list still gets its page 1 (header and footer only). Returns the number of pages written.
+def write_occurrence_pages(words_dir, url_slug, occurrences, title:, word:, root:, form:, header:, highlight_slug:,
+                           highlight_form: nil, first_page_footer: '', heading: 'Occurrences', url_root: 'words',
+                           in_sitemap: true)
+  # a line (verse, sentence, chain) holding the word more than once is listed once, every occurrence highlighted
+  # in it; the counts in the headers stay counts of words
+  word_occurrence_count = occurrences.length
+  occurrences = occurrences.uniq { |occurrence| occurrence[:path] }
+  total_pages = [(occurrences.length.to_f / OCCURRENCES_PER_PAGE).ceil, 1].max
 
   (1..total_pages).each do |page_num|
-    page_occurrences = occurrences.slice((page_num - 1) * OCCURRENCES_PER_PAGE, OCCURRENCES_PER_PAGE)
+    page_occurrences = occurrences.slice((page_num - 1) * OCCURRENCES_PER_PAGE, OCCURRENCES_PER_PAGE) || []
 
-    occurrences_html = "<ul>\n" + page_occurrences.map do |occ|
-      highlighted_verse = highlight_word_in_verse(occ[:word_text], highlight_slug, highlight_form)
-      surah_label = "#{occ[:surah_name]} #{occ[:surah_number]}:#{occ[:verse_in_surah]}"
-      "  <li>#{highlighted_verse}\n    <a href=\"#{occ[:path]}\" class=\"surah-caption\">#{surah_label}</a>\n  </li>"
+    occurrences_html = page_occurrences.empty? ? '' : "## #{heading}\n\n<ul>\n" + page_occurrences.map do |occ|
+      highlighted_verse = highlight_slug ? highlight_word_in_verse(occ[:word_text], highlight_slug, highlight_form) : occ[:word_text]
+      "  <li>#{highlighted_verse}\n    <a href=\"#{occ[:path]}\" class=\"surah-caption\">#{occ[:label]}</a>\n  </li>"
     end.join("\n") + "\n</ul>"
 
     # Build pagination HTML
     pagination_html = if total_pages > 1
-      prev_url = page_num > 1 ? (page_num == 2 ? "/words/#{url_slug}/" : "/words/#{url_slug}/page/#{page_num - 1}/") : nil
-      next_url = page_num < total_pages ? "/words/#{url_slug}/page/#{page_num + 1}/" : nil
+      prev_url = page_num > 1 ? (page_num == 2 ? "/#{url_root}/#{url_slug}/" : "/#{url_root}/#{url_slug}/page/#{page_num - 1}/") : nil
+      next_url = page_num < total_pages ? "/#{url_root}/#{url_slug}/page/#{page_num + 1}/" : nil
       prev_link = prev_url ? "<a href=\"#{prev_url}\" class=\"page-link prev\">← Previous</a>" : '<span class="page-link disabled">← Previous</span>'
       next_link = next_url ? "<a href=\"#{next_url}\" class=\"page-link next\">Next →</a>" : '<span class="page-link disabled">Next →</span>'
       "<div class=\"pagination\">#{prev_link}<span class=\"page-info\">Page #{page_num} of #{total_pages}</span>#{next_link}</div>"
@@ -68,7 +123,7 @@ def write_occurrence_pages(words_dir, url_slug, occurrences, title:, word:, root
       ''
     end
 
-    permalink = page_num == 1 ? "/words/#{url_slug}/" : "/words/#{url_slug}/page/#{page_num}/"
+    permalink = page_num == 1 ? "/#{url_root}/#{url_slug}/" : "/#{url_root}/#{url_slug}/page/#{page_num}/"
 
     markdown = <<~MARKDOWN
       ---
@@ -76,21 +131,22 @@ def write_occurrence_pages(words_dir, url_slug, occurrences, title:, word:, root
       word: "#{word.gsub('"', '\\"')}"
       root: "#{root.gsub('"', '\\"')}"
       form: "#{form.gsub('"', '\\"')}"
-      occurrences: #{occurrences.length}
+      occurrences: #{word_occurrence_count}
       layout: word
       permalink: #{permalink}
       pagination_html: "#{pagination_html.gsub('"', '\\"')}"
+      sitemap: #{in_sitemap && page_num == 1}
       ---
 
       #{header}
 
       #{pagination_html}
 
-      ## Occurrences
-
       #{occurrences_html}
 
       #{pagination_html}
+
+      #{page_num == 1 ? first_page_footer : ''}
     MARKDOWN
 
     file_path = if page_num == 1
@@ -158,6 +214,7 @@ end
 File.write(File.join(data_dir, 'surahs.json'), JSON.pretty_generate(surah_numbering), encoding: 'utf-8')
 
 word_index = {}
+name_index = NameIndex.new
 created = 0
 
 numbered_verses = surahs.flat_map do |surah|
@@ -178,17 +235,44 @@ numbered_verses.each do |surah, verse_in_surah, verse_text|
 
   # Build word links first (needed for both verse page and word index);
   # remove_arabic_diacritics strips prefixes/postfixes and gives the word's root, so pages are per root
-  word_links = words.map do |original_word|
+  # names of several words (رَسُولُ ٱللَّهِ، بَنِیۤ إِسۡرَ ٰ⁠ۤءِیلَ) link to their own page and are not counted under roots
+  name_matches = find_name_matches(words)
+  verse_names = []
+  word_links = []
+  word_position = 0
+  while word_position < words.length
+    if (name_match = name_matches[word_position])
+      name_length, name = name_match
+      phrase = words[word_position, name_length].join(' ')
+      word_links << [nil, "<a href='#{name_url(name)}'>#{phrase}</a>", phrase]
+      verse_names << name
+      word_position += name_length
+      next
+    end
+    original_word = words[word_position]
+    word_position += 1
     word = remove_arabic_diacritics(original_word)
     next if word.strip.empty?
     url = "/words/#{word_to_slug(word)}/"
-    [word, "<a href='#{url}'>#{original_word}</a>", original_word]
-  end.compact
+    word_links << [word, "<a href='#{url}'>#{original_word}</a>", original_word]
+  end
 
-  word_text = word_links.map { |_, link, _| link }.join(" ")
+  # a verse with pause marks (ۚ ۗ ۘ) is shown in lines, one under the other (split_verse_lines)
+  verse_lines = split_verse_lines(word_links.map { |_, link, _| link })
+  word_text = if verse_lines.length > 1
+    verse_lines.map { |line_links| "<span class='text-line'>#{line_links.join(' ')}</span>" }.join(' ')
+  else
+    word_links.map { |_, link, _| link }.join(' ')
+  end
+
+  verse_names.uniq.each do |name|
+    name_index.add(name, word_text, "/surah/#{surah[:number]}/#{verse_in_surah}/", "#{surah[:name]} #{surah[:number]}:#{verse_in_surah}", 'quran')
+  end
 
   # Collect all words for index
   word_links.each do |cleaned_word, _link, original_word|
+    next if cleaned_word.nil? # a name
+
     word_index[cleaned_word] ||= []
     word_index[cleaned_word] << {
       original_word: original_word,
@@ -199,7 +283,8 @@ numbered_verses.each do |surah, verse_in_surah, verse_text|
       verse_in_surah: verse_in_surah,
       surah_number: surah[:number],
       surah_name: surah[:name],
-      path: "/surah/#{surah[:number]}/#{verse_in_surah}/"
+      path: "/surah/#{surah[:number]}/#{verse_in_surah}/",
+      label: "#{surah[:name]} #{surah[:number]}:#{verse_in_surah}"
     }
   end
 
@@ -236,20 +321,13 @@ end
 puts "Generated #{created} verse files in #{verses_dir}"
 
 
-# Merge words starting with "ال" with their base forms
-word_index.each do |word, occurrences|
-  if word.start_with?('ال')
-    base_word = word[2..-1] # Remove "ال" prefix
-    if word_index.key?(base_word)
-      # Merge occurrences
-      word_index[base_word].concat(occurrences)
-      # Remove the "ال" prefixed word
-      word_index.delete(word)
-    end
-  end
-end
+# Roots are not merged any more with a form without ال: the analysis already strips the article, and the old
+# merge sent الذی into ذی while the verses still linked to /words/الذی/, a page that was then missing.
 
-
+# Nahj al-Balagha, al-Kafi and al-Faqih: their pages, and the occurrences of their words for the root pages
+puts "\nGenerating book pages..."
+book_word_index, book_page_count = generate_books(name_index)
+book_roots = book_word_index.roots
 
 # Save word index to JSON file
 word_index_path = File.join(__dir__, '..', '_data', 'words.json')
@@ -266,40 +344,103 @@ puts "\nGenerating word pages..."
 word_count = 0
 form_list_count = 0
 
-word_index.each do |word, occurrences|
+nahj_list_count = 0
+# every root of the Quran or of a book has a page; the Quran's occurrences come first
+all_roots = (word_index.keys + book_roots.keys).uniq
+all_roots.each do |word|
+  occurrences = word_index[word] || []
+  book_entry = book_roots.key?(word) ? book_roots[word] : nil
   slug = word_to_slug(word)
   total_occurrences = occurrences.length
-  original_word = occurrences.first[:original_word]
+  original_word = occurrences.first ? occurrences.first[:original_word] : book_entry[:first_word]
   # a root page (ح ك م) lists the word forms built on the root; particles keep their own page
   root_page = analyze_arabic_word(original_word)[:kind] == :root
   page_heading = root_page ? word.scan(/\p{L}\p{M}*/).join(' ') : word # a shadda stays on its letter: أ مّ
   page_title = "#{root_page ? 'Root' : 'Word'}: #{page_heading}"
-  word_forms = occurrences.map { |occurrence| occurrence[:stem] }.tally.sort_by { |stem, count| [-count, stem] }
+  # the forms of the root in the Quran and the books together, most frequent first
+  quran_form_counts = occurrences.map { |occurrence| occurrence[:stem] }.tally
+  all_form_counts = quran_form_counts.merge(book_form_counts(book_entry)) { |_, quran_count, book_count| quran_count + book_count }
+  word_forms = all_form_counts.sort_by { |stem, count| [-count, stem] }
+  all_count = all_form_counts.values.sum
+  nahj_occurrences = book_entry && book_entry['nahj']
+  nahj_forms = nahj_occurrences ? nahj_occurrences.map { |occurrence| occurrence[:stem] }.uniq : []
+  # a form found once in all the books leads straight to its line
+  single_paths = {}
+  word_forms.each do |form, form_count|
+    next unless form_count == 1
 
+    quran_occurrence = occurrences.find { |occurrence| occurrence[:stem] == form }
+    single_paths[form] = if quran_occurrence then quran_occurrence[:path]
+                         else
+                           form_entry = book_entry_for_form(book_entry, form)
+                           INDEX_BOOKS.filter_map { |book| form_entry[book[:key]]&.dig(:samples, 0, :path) }.first
+                         end
+  end
+  single_paths.compact!
+  kind_name = root_page ? 'root' : 'word'
+
+  quran_sentence = if total_occurrences.zero?
+    "This #{kind_name} does not appear in the Quran."
+  else
+    "This #{kind_name} appears **#{total_occurrences} time#{'s' if total_occurrences != 1}** in the Quran."
+  end
   root_header = <<~MARKDOWN
     # #{page_heading}
 
-    #{root_page ? word_forms_filter_html(slug, word_forms, total_occurrences, nil) : ''}
+    #{source_tabs_html(slug, total_occurrences, book_entry, 'quran')}
 
-    This #{root_page ? 'root' : 'word'} appears **#{total_occurrences} time#{'s' if total_occurrences != 1}** in the Quran.
+    #{root_page && word_forms.any? ? word_forms_filter_html(slug, word_forms, all_count, nil, single_paths: single_paths) : ''}
+
+    #{quran_sentence}
   MARKDOWN
   write_occurrence_pages(words_dir, slug, occurrences,
                          title: page_title, word: word, root: root_page ? word : '', form: '',
-                         header: root_header, highlight_slug: word)
+                         header: root_header, highlight_slug: word,
+                         first_page_footer: hadith_samples_html(slug, book_entry), heading: 'In the Quran')
 
-  # clicking a form filters the root's occurrences: each form gets its own list at /words/<root>/<form>/
+  # every occurrence in Nahj al-Balagha, on its own list
+  if nahj_occurrences
+    nahj_header = <<~MARKDOWN
+      # #{page_heading}
+
+      #{source_tabs_html(slug, total_occurrences, book_entry, 'nahj')}
+
+      #{root_page && word_forms.length > 1 ? word_forms_filter_html(slug, word_forms, all_count, nil, nahj_forms: nahj_forms, single_paths: single_paths) : ''}
+
+      This #{kind_name} appears **#{nahj_occurrences.length} time#{'s' if nahj_occurrences.length != 1}** in Nahj al-Balagha.
+    MARKDOWN
+    write_occurrence_pages(words_dir, "#{slug}/nahj", nahj_occurrences,
+                           title: "#{page_title} · Nahj al-Balagha", word: word, root: root_page ? word : '', form: '',
+                           header: nahj_header, highlight_slug: word, heading: 'In Nahj al-Balagha')
+    nahj_list_count += 1
+  end
+
+  # clicking a form filters the root's occurrences in the Quran and in the books: each form gets its own page at
+  # /words/<root>/<form>/ with its Quran verses, then its first lines in Nahj al-Balagha, al-Kafi and al-Faqih.
+  # These filtered views stay out of the sitemap, which keeps the root pages.
   if root_page && word_forms.length > 1
-    occurrences.group_by { |occurrence| occurrence[:stem] }.each do |form, form_occurrences|
+    quran_by_form = occurrences.group_by { |occurrence| occurrence[:stem] }
+    word_forms.each do |form, _form_count|
+      next if single_paths[form] # found once: its chip leads to the line itself
+
+      form_quran = quran_by_form.fetch(form, [])
+      form_book_entry = book_entry_for_form(book_entry, form)
+      form_slug = "#{slug}/#{form}"
+      form_sentence = ->(count, place) { "The form <strong><bdi lang=\"ar\" class=\"word-form-name\">#{form}</bdi></strong> #{count.zero? ? 'does not appear' : "appears **#{count} time#{'s' if count != 1}**"} in #{place}." }
       form_header = <<~MARKDOWN
         # #{page_heading}
 
-        #{word_forms_filter_html(slug, word_forms, total_occurrences, form)}
+        #{source_tabs_html(form_slug, form_quran.length, form_book_entry, 'quran')}
 
-        The form <strong><bdi lang="ar" class="word-form-name">#{form}</bdi></strong> appears **#{form_occurrences.length} time#{'s' if form_occurrences.length != 1}** in the Quran.
+        #{word_forms_filter_html(slug, word_forms, all_count, form, single_paths: single_paths)}
+
+        #{form_sentence.call(form_quran.length, 'the Quran')}
       MARKDOWN
-      write_occurrence_pages(words_dir, "#{slug}/#{form}", form_occurrences,
+
+      write_occurrence_pages(words_dir, form_slug, form_quran,
                              title: "#{page_title} · #{form}", word: word, root: word, form: form,
-                             header: form_header, highlight_slug: word, highlight_form: form)
+                             header: form_header, highlight_slug: word, highlight_form: form, heading: 'In the Quran',
+                             first_page_footer: hadith_samples_html(slug, form_book_entry, form), in_sitemap: false)
       form_list_count += 1
     end
   end
@@ -307,14 +448,121 @@ word_index.each do |word, occurrences|
   word_count += 1
 end
 
-puts "Generated #{word_count} word pages and #{form_list_count} word-form lists in #{words_dir}"
+puts "Generated #{word_count} word pages, #{form_list_count} word-form lists and #{nahj_list_count} Nahj al-Balagha lists in #{words_dir}"
+
+# Names of several words (أمير المؤمنين، أبو عبد الله …) and the narrators of the chains of narrators: every
+# occurrence on their own page, /names/<name>/; the names at /names/, the narrators at /narrators/
+puts "\nGenerating name and narrator pages..."
+# narrators found in fewer chains stay out of the sitemap, which must keep under 50,000 addresses; they are
+# still linked from /narrators/ and from every hadith they are in
+NARRATOR_SITEMAP_MIN_CHAINS = 3
+NAME_BOOK_LABELS = { 'quran' => 'Quran', 'nahj' => 'Nahj al-Balagha', 'kafi' => 'Al-Kafi', 'faqih' => 'Al-Faqih' }.freeze
+names_dir = File.join(words_dir, 'names')
+named = name_index.names.sort_by { |name, occurrences| [-occurrences.length, name] }
+named.each do |name, occurrences|
+  counts = occurrences.map { |occurrence| occurrence[:book] }.tally
+  counts_html = NAME_BOOK_LABELS.map do |book, label|
+    count = counts.fetch(book, 0)
+    "<span class=\"source-tab#{' empty' if count.zero?}\">#{label} <small>#{count}</small></span>"
+  end.join(' ')
+  chain_count = occurrences.count { |occurrence| occurrence[:chain] }
+  text_count = occurrences.length - chain_count
+  times = ->(count) { "#{count} time#{'s' if count != 1}" }
+  summary = if text_count.zero?
+    "This narrator appears in **#{chain_count} chain#{'s' if chain_count != 1} of narrators** of al-Kafi and al-Faqih. <a class=\"ui-link\" href=\"/narrators/\">All narrators</a>"
+  elsif chain_count.zero?
+    "This name appears **#{times.call(text_count)}**. Its words are not counted under their roots. <a class=\"ui-link\" href=\"/names/\">All names</a>"
+  else
+    "This name appears **#{times.call(text_count)}** in the texts and in **#{chain_count} chain#{'s' if chain_count != 1} of narrators**. Its words are not counted under their roots. <a class=\"ui-link\" href=\"/names/\">All names</a> · <a class=\"ui-link\" href=\"/narrators/\">All narrators</a>"
+  end
+  name_header = <<~MARKDOWN
+    # #{name}
+
+    <p class="source-tabs">#{counts_html}</p>
+
+    #{summary}
+  MARKDOWN
+  highlighted = occurrences.map { |occurrence| occurrence.merge(word_text: highlight_name_in_html(occurrence[:word_text], name)) }
+  write_occurrence_pages(names_dir, name_slug(name), highlighted,
+                         title: "#{text_count.zero? ? 'Narrator' : 'Name'}: #{name}", word: name, root: '', form: '', header: name_header,
+                         highlight_slug: nil, heading: 'Occurrences', url_root: 'names',
+                         in_sitemap: text_count.positive? || chain_count >= NARRATOR_SITEMAP_MIN_CHAINS)
+end
+
+# names found in the texts (not only in chains of narrators), as cards
+text_names = named.select { |_, occurrences| occurrences.any? { |occurrence| !occurrence[:chain] } }
+name_cards = text_names.map do |name, occurrences|
+  <<~HTML
+    <div class="word-card">
+      <a href="#{name_url(name)}">
+        <div class="word-arabic">#{name}</div>
+        <div class="word-count">#{occurrences.length} occurrence#{'s' if occurrences.length != 1}</div>
+      </a>
+    </div>
+  HTML
+end.join("\n")
+File.write(File.join(names_dir, 'index.md'), <<~MARKDOWN, encoding: 'utf-8')
+  ---
+  title: "Names"
+  description: "Names and titles of several words in the Quran, Nahj al-Balagha, al-Kafi and al-Faqih, each with all its occurrences."
+  layout: default
+  permalink: /names/
+  ---
+
+  <div class="letter-page">
+
+  <div class="letter-header">
+    <a href="/words/" class="back-link">← Word Index</a>
+    <h1>Names</h1>
+    <p class="letter-info">#{text_names.length} names and titles of several words, most frequent first. Their words link to these pages instead of their roots. The narrators of the chains of narrators are listed under <a href="/narrators/">Narrators</a>.</p>
+  </div>
+
+  <div class="word-grid">
+
+  #{name_cards}
+  </div>
+
+  </div>
+MARKDOWN
+
+# everyone named in a chain of narrators, most frequent first, as a compact list (thousands of names)
+narrators = named.filter_map do |name, occurrences|
+  chain_count = occurrences.count { |occurrence| occurrence[:chain] }
+  [name, chain_count] if chain_count.positive?
+end.sort_by { |name, chain_count| [-chain_count, name] }
+narrator_items = narrators.map do |name, chain_count|
+  "  <li><a href=\"#{name_url(name)}\" lang=\"ar\">#{name}</a> <small>#{chain_count}</small></li>"
+end.join("\n")
+File.write(File.join(names_dir, 'narrators.md'), <<~MARKDOWN, encoding: 'utf-8')
+  ---
+  title: "Narrators"
+  description: "The #{narrators.length} narrators named in the chains of narrators of al-Kafi and Man La Yahduruhu al-Faqih, each with every chain they appear in."
+  layout: default
+  permalink: /narrators/
+  ---
+
+  <div class="letter-page">
+
+  <div class="letter-header">
+    <a href="/names/" class="back-link">← Names</a>
+    <h1>Narrators</h1>
+    <p class="letter-info">#{narrators.length} narrators named in the chains of narrators of al-Kafi and al-Faqih, with the number of chains each appears in, most frequent first. Every spelling and case of a name joins one page (<bdi lang=\"ar\">أبو / أبي / أبا، ابن / بن</bdi>). Someone named only by a relation (<bdi lang=\"ar\">أبيه، عن رجل، عدة من أصحابنا</bdi>) has no page.</p>
+  </div>
+
+  <ul class="narrator-list">
+  #{narrator_items}
+  </ul>
+
+  </div>
+MARKDOWN
+puts "Generated #{named.length} name and narrator pages in #{names_dir} (#{narrators.length} narrators)"
 
 # Create alphabet index
 puts "\nGenerating alphabet index..."
 
 # Group words by first letter
 alphabet_groups = {}
-word_index.keys.sort.each do |word|
+all_roots.sort.each do |word|
   first_letter = word[0]
   alphabet_groups[first_letter] ||= []
   alphabet_groups[first_letter] << word
@@ -332,7 +580,7 @@ index_content = <<~MARKDOWN
 
   # Word Index
 
-  Browse all #{word_count} roots and particles of the Quran by letter.
+  Browse all #{word_count} roots and particles of the Quran, Nahj al-Balagha, al-Kafi and al-Faqih by letter. Names of several words (أمير المؤمنين، أبو عبد الله …) have their own pages: [Names](/names/), and so does every narrator of the chains of narrators of al-Kafi and al-Faqih: [Narrators](/narrators/).
 
   <div class="alphabet-grid">
 
@@ -391,12 +639,16 @@ alphabet_groups.keys.sort.each do |letter|
     words_html = ""
     page_words.each do |word|
       slug = word_to_slug(word)
-      occurrences_count = word_index[word].length
+      occurrences_count = word_index.key?(word) ? word_index[word].length : 0
+      book_entry = book_roots.key?(word) ? book_roots[word] : nil
+      other_count = book_entry ? book_entry['nahj'].to_a.length + book_entry['kafi']&.dig(:count).to_i + book_entry['faqih']&.dig(:count).to_i : 0
+      other_count_html = other_count.positive? ? "<div class=\"word-count other\">+#{other_count} in other books</div>" : ''
       words_html += <<~HTML
         <div class="word-card">
           <a href="/words/#{slug}/">
             <div class="word-arabic">#{word}</div>
-            <div class="word-count">#{occurrences_count} occurrence#{'s' if occurrences_count != 1}</div>
+            <div class="word-count">#{occurrences_count} in the Quran</div>
+            #{other_count_html}
           </a>
         </div>
 
@@ -470,6 +722,7 @@ end
 puts "Generated #{letter_pages_created} letter pages"
 puts "\nDone! Summary:"
 puts "  - #{created} verse pages"
-puts "  - #{word_count} unique word pages (#{form_list_count} word-form lists)"
+puts "  - #{book_page_count} book pages (Nahj al-Balagha, al-Kafi, al-Faqih)"
+puts "  - #{word_count} unique word pages (#{form_list_count} word-form lists, #{nahj_list_count} Nahj al-Balagha lists)"
 puts "  - #{alphabet_groups.keys.length} alphabet letters"
 puts "  - #{letter_pages_created} paginated letter pages (24 words per page)"

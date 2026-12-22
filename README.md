@@ -1,12 +1,14 @@
 # Quran Verses Website
 
-A beautiful static website displaying all verses of the Holy Quran with comprehensive word indexing, built with Jekyll and Decap CMS.
+A static website with all verses of the Holy Quran, Nahj al-Balagha, al-Kafi and Man La Yahduruhu al-Faqih in Arabic, with a shared root index, built with Jekyll and Decap CMS.
 
 ## Features
 
-- **Individual Verse Pages**: Each verse has its own dedicated page with full navigation
+- **Individual Verse Pages**: Each verse has its own dedicated page with full navigation; verses with pause marks (ۚ ۗ ۘ) are shown in lines
+- **Nahj al-Balagha**: 241 sermons, 79 letters and 480 sayings (Subhi al-Salih numbering), one page per sentence
+- **Al-Kafi and Man La Yahduruhu al-Faqih**: one page per hadith, its chain of narrators set apart and its text in short lines
 - **Root Index**: Browse the ~2,100 roots and particles of the Quran alphabetically
-- **Root Pages**: Each root lists its word forms and all their occurrences across the Quran
+- **Root Pages**: Each root lists its word forms and all their occurrences across the Quran, every occurrence in Nahj al-Balagha, and the count and first 20 occurrences in al-Kafi and al-Faqih
 - **Arabic RTL Support**: Proper right-to-left text rendering with Amiri font
 - **Root-Based Indexing**: Prefixes and postfixes stripped and every word reduced to its root using its vowels and weight (وزن)
 - **Responsive Design**: Works beautifully on desktop and mobile devices
@@ -52,7 +54,8 @@ The site will be available at `http://localhost:4000`
 │   ├── verse.html       # Verse page template
 │   └── word.html        # Word page template
 ├── _verses/             # Generated verse markdown files (6348 files)
-├── _words/              # Generated root/particle pages (~2,100 files)
+├── _books/              # Generated pages of Nahj al-Balagha, al-Kafi, al-Faqih (~24,000 files)
+├── _words/              # Generated root/particle pages
 ├── admin/               # Decap CMS admin interface
 │   ├── config.yml       # CMS configuration
 │   └── index.html       # CMS entry point
@@ -62,7 +65,13 @@ The site will be available at `http://localhost:4000`
 ├── _data/
 │   └── words.json       # Word index data
 ├── scripts/
-│   └── generate-verses.rb  # Script to generate verse and word files
+│   ├── generate-verses.rb  # Script to generate verse, book and word files
+│   └── fetch-sources.rb    # Downloads the texts of the books into sources/
+├── lib/
+│   ├── arabic_utils.rb     # Root analysis
+│   ├── text_units.rb       # Splitting long texts into short lines
+│   └── books.rb            # Pages of the books and their words for the root index
+├── sources/             # Texts of Nahj al-Balagha, al-Kafi, al-Faqih (json.gz)
 ├── quran-uthmani.txt    # Source Quran text (Uthmani script)
 ├── _config.yml          # Jekyll configuration
 └── Gemfile              # Ruby dependencies
@@ -77,10 +86,52 @@ The `generate-verses.rb` script processes the Quran text and creates:
 - **Word index page** at `/words/`
 - **Word occurrence data** in `_data/words.json`
 
+It also writes the pages of Nahj al-Balagha, al-Kafi and al-Faqih to `_books/` (about 24,000 pages) from the
+texts in `sources/`, and adds their words to the root pages. A full run takes about three minutes.
+
 To regenerate all content:
 ```bash
 ruby scripts/generate-verses.rb
 ```
+
+## Nahj al-Balagha and the Hadith Books
+
+| Book | Pages | Source |
+|---|---|---|
+| Nahj al-Balagha | `/nahj/`, `/nahj/sermon/1/`, `/nahj/sermon/1/2/` (sentence 2 of sermon 1); also `letter`, `saying` | [WWGTX/NahjulBalaghah](https://github.com/WWGTX/NahjulBalaghah); sayings 471–480 from [OpenShiaLib/nahj-al-balagha](https://github.com/OpenShiaLib/nahj-al-balagha) (Subhi al-Salih edition) |
+| Al-Kafi (8 volumes, 14,245 hadiths) | `/kafi/`, `/kafi/1/` (contents of volume 1), `/kafi/1/7/` (hadith 7 of volume 1) | [Thaqalayn](https://thaqalayn.net/), CC BY 4.0 |
+| Man La Yahduruhu al-Faqih (5 volumes, 6,323 hadiths) | `/faqih/`, `/faqih/1/`, `/faqih/1/7/` | [Thaqalayn](https://thaqalayn.net/), CC BY 4.0 |
+
+Hadith addresses use Thaqalayn's place of the hadith in its volume; the page shows the hadith's own number in
+its chapter and links to it on Thaqalayn. Nahj al-Balagha follows the numbering of Subhi al-Salih (241 sermons,
+79 letters, 480 sayings). WWGTX has no sayings after 470, so 471–480 come from OpenShiaLib, whose vowels are
+less reliable.
+
+The texts are kept, trimmed to what the site uses, in `sources/*.json.gz` (committed, so builds need no
+network). To download them again, from the commits pinned in the script:
+
+```bash
+ruby scripts/fetch-sources.rb
+```
+
+Thaqalayn's texts are licensed CC BY 4.0: every hadith page names Thaqalayn, links to the hadith there and to
+the licence, and lists the changes (lines, chain of narrators set apart, word links). Keep that note when
+changing the pages. WWGTX/NahjulBalaghah publishes no licence; the text is the classical Arabic of the book.
+
+### Short lines
+
+Long texts are shown in short lines, like verses (`lib/text_units.rb`, tests in `scripts/test_text_units.rb`):
+
+- **Quran**: a verse goes on in a new line after the pause marks ۚ (permitted stop), ۗ (stop preferred) and ۘ
+  (stop required). The verse keeps its number and address; only its display changes.
+- **Nahj al-Balagha**: a new sentence after `.` `!` `?` `؟` and at a new paragraph. Each sentence has its own page.
+  Some sentences stay long (up to 275 words) where the source has no punctuation.
+- **Hadith**: the chain of narrators (isnad) gets a line of its own and is not linked or counted in the root
+  index. It ends at the speech verb after the Prophet or an Imam (`… (عَلَيْهِ السَّلام) قَالَ`), at a colon
+  (al-Faqih), at the last narrator's `قَالَ` a few words after the last `عَنْ`, or at the Imam's honorific; it is
+  found for 97% of al-Kafi and 87% of al-Faqih. The text then breaks at the end of a sentence and where the
+  speaker changes (`فَقَالَ`, `قُلْتُ`, `قَالَ` …, after at least three words). Hadiths have little punctuation,
+  so some lines stay long.
 
 ## Verse Numbering
 
@@ -97,9 +148,39 @@ The word index is organised by root (جذر), like a Quran concordance (المع
 - Each root page lists the word forms built on it (أحكم، حاكم، حكیم، حكمة … with counts) and every verse
   where they occur, with those words highlighted
 - The word forms are filters: clicking one (e.g. أحكم) shows only its occurrences at `/words/<root>/<form>/`,
-  and "All" returns to the whole root
+  and "All" returns to the whole root. The forms and their counts cover the Quran and the books together, and the
+  filter applies to the books too: the form's page has the tabs with that form's counts in each book, every verse
+  of the form, then its first 5 lines in Nahj al-Balagha, al-Kafi and al-Faqih. A form found only once has no page:
+  its chip leads straight to that line. Form pages are left out of the sitemap (the root pages are in it); with
+  them the site is about 912 MB
 - Particles and pronouns (من، على، الذین، هم …) have no root and keep their own pages
 - Roots and particles are organised alphabetically by their first letter
+- Tabs on each root page give the number of occurrences in each book. The Quran's occurrences are at
+  `/words/<root>/` and Nahj al-Balagha's at `/words/<root>/nahj/`, both complete. For al-Kafi and al-Faqih the
+  page shows the count and the first 20 lines (`/words/<root>/#kafi`): their full lists would be about 4–5 GB,
+  over the 1 GB limit of GitHub Pages
+- A root found only in the other books still gets a page ("does not appear in the Quran")
+- Names and titles of several words have their own page at `/names/<name>/` (index at `/names/`) listing every
+  occurrence in all books, chains of narrators included: أمير المؤمنين، رسول الله، علي بن أبي طالب، kunyas such as
+  أبو عبد الله، أبو جعفر، أبو الحسن، narrators like ابن أبي عمير, and in the Quran بنو إسرائيل، ذو القرنين … Their
+  words link to the name as one link and are not counted under their roots. A name matches in every case and
+  with a prefix on its first word (وَأَمِيرُ، لابِي، یَـٰبَنِیۤ); a kunya right after بن/ابن belongs to a longer name
+  and is not linked. The list is curated in `lib/names.rb`, since «أَبِي» alone often means "my father"; add a name
+  there (tests: `ruby scripts/test_names.rb`). A page is per name, not per person: أبو عبد الله is usually Imam
+  al-Sadiq but not always
+- Every narrator of the chains of narrators of al-Kafi and al-Faqih has a page at `/names/<narrator>/` with
+  every chain they are in (4,455 narrators, list at `/narrators/`), and each narrator in a chain links to it.
+  `lib/narrators.rb` cuts a chain at عَنْ, commas, a joined وَ between two narrators (وَالْحُسَيْنِ، وَزُرَارَةَ), the
+  verbs of narrating (حَدَّثَنِي، رَوَى، سَمِعْتُ …) and the honorifics; people named only by a relation or not at all
+  (أَبِيهِ، عَنْ رَجُلٍ، عِدَّةٌ مِنْ أَصْحَابِنَا، عَمَّنْ أَخْبَرَهُ) get no page. Spellings and cases join one page
+  (أَبُو / أَبِي / أَبَا، ابْن / بْن، عبدالله); a narrator in the curated name list is that name's page. As with
+  names, a page is per name, not per person (علي may be علي بن إبراهيم or Imam Ali). Narrators found in fewer
+  than 3 chains are left out of the sitemap to keep it under 50,000 addresses (tests:
+  `ruby scripts/test_narrators.rb`)
+
+The analysis was built and measured on the Uthmani Quran. It reads the ordinary spelling of the other books
+(ي, ْ, ا for ٱ) as well, but words that do not occur in the Quran get wrong roots more often, e.g. `مِدْحَتَهُ`
+→ دحت instead of مدح, `لِصِفَتِهِ` → صفت instead of وصف.
 
 ### Root extraction
 
@@ -171,7 +252,10 @@ This site can be deployed to any static hosting service that supports Jekyll.
 3. Publish directory: `_site`
 
 ### GitHub Pages
-GitHub Pages supports Jekyll natively. Just push to your repository and enable GitHub Pages in settings.
+The workflow in `.github/workflows/deploy.yml` runs `ruby scripts/generate-verses.rb` and `bundle exec jekyll build`
+and publishes `_site`. The texts come from the committed `sources/` folder, so the build needs no download.
+The built site is about 700 MB in about 55,000 pages, under the 1 GB limit of GitHub Pages; adding more
+books to the root index in full would pass it.
 
 ## Development
 
