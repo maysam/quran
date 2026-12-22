@@ -150,8 +150,10 @@
 - [x] Reproduced the encoding error on a small site with Arabic folder names and fixed it in `_plugins/watch_arabic_paths.rb`
 
 ## Current Prompt
-**Task**: `jekyll serve` fails with "incompatible character encodings: ASCII-8BIT and UTF-8" in listen-worker_thread
-- rb-fsevent reports changed folders as raw bytes; the plugin marks them as UTF-8 (macOS only)
+**Task**: "بِأَنَّهُمۡ is not from ب ی ن — learn to exclude all these grammatical errors"
+- Particle `أَنَّ` may follow بِ/لِ before a pronoun; found the whole class by auditing the 21,106 distinct words (426 had no weight at all)
+- Fixed by class (energetic nun, two pronouns, dental ت, geminate derived forms, doubled ی, imperatives, passives, emphatic لَ, names and loanwords, short weak words)
+- Added a corpus-wide test: only 4 known words may stay unanalysed
 
 ## Project Structure
 ```

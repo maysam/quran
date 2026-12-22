@@ -404,6 +404,137 @@ class TestRemoveArabicDiacritics < Test::Unit::TestCase
     assert_equal("أید", remove_arabic_diacritics("أَیَّدَكَ"), "a doubled first letter proves nothing: not أَ + ید + ك")
   end
 
+  # [word, prefixes, postfix, root] checked through analyze_arabic_word (the stem is left to the weight)
+  def assert_prefix_postfix_root(expected_analyses)
+    mismatches = expected_analyses.filter_map do |word, prefixes, postfix, root|
+      actual = analyze_arabic_word(word).values_at(:proclitics, :suffix, :root)
+      "#{word}: expected #{[prefixes, postfix, root].inspect}, got #{actual.inspect}" unless actual == [prefixes, postfix, root]
+    end
+    assert_empty(mismatches, mismatches.join("\n"))
+  end
+
+  # Every word of the Quran must get a reading. A word no weight explains is returned whole as its own "root",
+  # so this list is the audit trail: the verse-start marks, and the few words we know we cannot explain yet.
+  def test_only_known_words_stay_unanalysed
+    corpus_path = File.expand_path('../quran-uthmani.txt', __dir__)
+    skip('quran-uthmani.txt is not available') unless File.exist?(corpus_path)
+
+    unanalysed = File.read(corpus_path).split(/\s+/).uniq.select { |word| word.match?(/\p{L}/) && analyze_arabic_word(word)[:kind] == :unknown }
+    # فَوَرَبِّ: two prefixes فَ + وَ (the oath), وَتَٱللَّهِ: وَ + تَ + ٱللَّه, وَٱلۡعَنۡهُمۡ: an imperative with a pronoun after a wasla
+    assert_equal(%w[فوربّ فوربّك وتاللّه والعنهم].sort, unanalysed.map { |word| arabic_particle_key(parse_arabic_letter_units(word)) }.sort)
+  end
+
+  def test_bayna_between_is_a_particle
+    {
+      "بَیۡنَ" => [[], ""], "بَیۡنِ" => [[], ""], "بَیۡنَهُمۡ" => [[], "هم"], "وَبَیۡنَكُمۡ" => [%w[و], "كم"], "بَیۡنَهُمَاۤ" => [[], "هما"]
+    }.each do |word, (prefixes, postfix)|
+      analysis = analyze_arabic_word(word)
+      assert_equal([:particle, "بین", prefixes, postfix], analysis.values_at(:kind, :root, :proclitics, :suffix), word)
+    end
+    # words that do come from the root بین
+    %w[بَیِّنَةࣲ بَیَانࣱ تَبَیَّنَ].each { |word| assert_equal(:root, analyze_arabic_word(word)[:kind], word) }
+  end
+
+  def test_istakana_is_from_sakan
+    assert_prefix_postfix_root([["ٱسۡتَكَانُوا۟ۗ", [], "وا", "سكن"], ["ٱسۡتَكَانُوا۟", [], "وا", "سكن"]])
+  end
+
+  def test_particle_an_takes_bi_and_li_before_a_pronoun
+    # بِأَنَّهُمۡ = بِ + أَنَّ + هُمۡ ("because they"), not فِعَل of بین
+    assert_prefix_postfix_root([
+      ["بِأَنَّهُمۡ", %w[ب], "هم", "أن"], ["بِأَنَّهُمُ", %w[ب], "هم", "أن"], ["بِأَنَّكُمُ", %w[ب], "كم", "أن"],
+      ["بِأَنَّنَا", %w[ب], "نا", "أن"], ["وَبِأَنَّ", %w[و ب], "", "أن"], ["كَأَنَّهُمۡ", [], "هم", "كأنّ"]
+    ])
+  end
+
+  def test_energetic_nun_before_a_pronoun
+    # the doubled ن of لَأَقۡتُلَنَّكَ is the emphatic ending of the verb, not part of the stem
+    assert_prefix_postfix_root([
+      ["لَأَقۡتُلَنَّكَ", %w[ل], "نك", "قتل"], ["لَنَنصُرَنَّكُمۡ", %w[ل], "نكم", "نصر"],
+      ["وَلَیُبَدِّلَنَّهُم", %w[و ل], "نهم", "بدل"], ["یَصُدَّنَّكَ", [], "نك", "صدد"], ["یَغُرَّنَّكُم", [], "نكم", "غرر"],
+      ["تَحۡسَبَنَّهُم", [], "نهم", "حسب"], ["لَیَرۡزُقَنَّهُمُ", %w[ل], "نهم", "رزق"], ["لَیَصۡرِمُنَّهَا", %w[ل], "نها", "صرم"],
+      ["یَجۡرِمَنَّكُمۡ", [], "نكم", "جرم"], ["یَنزَغَنَّكَ", [], "نك", "نزغ"], ["لَنُخۡرِجَنَّكَ", %w[ل], "نك", "خرج"],
+      ["كُنَّا", [], "نا", "كون"]
+    ])
+  end
+
+  def test_two_pronouns_after_a_verb
+    assert_prefix_postfix_root([
+      ["أَكۡفِلۡنِیهَا", [], "نیها", "كفل"], ["یَسۡـَٔلۡكُمُوهَا", [], "كموها", "سأل"], ["یُرِیكُمُوهُمۡ", [], "كموهم", "رأی"],
+      ["فَأَسۡقَیۡنَـٰكُمُوهُ", %w[ف], "ناكموه", "سقی"], ["أَشۡهَدتُّهُمۡ", [], "تهم", "شهد"], ["أَتُمِدُّونَنِ", %w[أ], "ونن", "مدد"]
+    ])
+  end
+
+  def test_perfect_ending_ta_assimilated_to_a_dental_radical
+    # حَصَدتُّمۡ: the د of the root and the ت of تُمۡ are written ... دتُّ
+    assert_prefix_postfix_root([
+      ["حَصَدتُّمۡ", [], "تم", "حصد"], ["شَهِدتُّمۡ", [], "تم", "شهد"], ["عَبَدتُّمۡ", [], "تم", "عبد"],
+      ["طَرَدتُّهُمۡۚ", [], "تهم", "طرد"], ["وَوَعَدتُّكُمۡ", %w[و], "تكم", "وعد"], ["عَـٰهَدتُّمۡ", [], "تم", "عهد"],
+      ["عَقَّدتُّمُ", [], "تم", "عقد"], ["تَوَاعَدتُّمۡ", [], "تم", "وعد"]
+    ])
+  end
+
+  def test_words_with_a_doubled_ya
+    assert_prefix_postfix_root([
+      ["عَرَبِیࣰّا", [], "", "عرب"], ["سُخۡرِیࣰّا", [], "", "سخر"], ["ظِهۡرِیًّا", [], "", "ظهر"],
+      ["شَرۡقِیَّةࣲ", [], "ة", "شرق"], ["غَرۡبِیَّةࣲ", [], "ة", "غرب"], ["ٱلۡجَـٰهِلِیَّةِ", %w[ال], "ة", "جهل"],
+      ["وَرَهۡبَانِیَّةً", %w[و], "ة", "رهب"], ["وَٱلۡحَوَارِیُّونَ", %w[و ال], "ون", "حور"],
+      ["وَ ٰ⁠لِدَیَّ", [], "یی", "ولد"], ["وَلِوَ ٰ⁠لِدَیَّ", %w[و ل], "یی", "ولد"]
+    ])
+  end
+
+  def test_geminate_nouns_and_verbs_of_derived_forms
+    assert_prefix_postfix_root([
+      ["مَّوَدَّةࣰ", [], "ة", "ودد"], ["مَحَبَّةࣰ", [], "ة", "حبب"], ["مَّرَدًّا", [], "", "ردد"], ["مَحِلُّهَاۤ", [], "ها", "حلل"],
+      ["ٱلۡمَفَرُّ", %w[ال], "", "فرر"], ["مُّسۡتَقَرࣰّا", [], "", "قرر"], ["ٱلۡمُسۡتَقَرُّ", %w[ال], "", "قرر"],
+      ["مُصۡفَرࣰّا", [], "", "صفر"], ["مُسۡوَدࣰّا", [], "", "سود"], ["مُخۡضَرَّةًۚ", [], "ة", "خضر"],
+      ["كِذَّابࣰا", [], "", "كذب"], ["ٱسۡتَحَقَّ", [], "", "حقق"], ["فَٱسۡتَخَفَّ", %w[ف], "", "خفف"],
+      ["یَسۡتَحِبُّونَ", [], "ون", "حبب"], ["یَسۡتَفِزَّهُم", [], "هم", "فزز"], ["تَبۡیَضُّ", [], "", "بیض"],
+      ["وَتَسۡوَدُّ", %w[و], "", "سود"], ["یَخِصِّمُونَ", [], "ون", "خصم"], ["ٱسۡتَحَبُّوا۟", [], "وا", "حبب"]
+    ])
+  end
+
+  def test_imperatives_before_a_silent_alef
+    # the final vowel is a kasra, only because the next word begins with ٱل
+    assert_prefix_postfix_root([
+      ["فَٱرۡجِعِ", %w[ف], "", "رجع"], ["وَٱذۡكُرِ", %w[و], "", "ذكر"], ["فَٱصۡفَحِ", %w[ف], "", "صفح"], ["فَٱقۡصُصِ", %w[ف], "", "قصص"],
+      ["ٱدۡخُلِ", [], "", "دخل"], ["وَٱصۡنَعِ", %w[و], "", "صنع"], ["وَٱسۡتَغۡفِرِ", %w[و], "", "غفر"], ["فَٱعۡبُدِ", %w[ف], "", "عبد"],
+      ["ٱسۡتَجِیبُوا۟", [], "وا", "جوب"], ["وَٱسۡتَعِینُوا۟", %w[و], "وا", "عون"], ["فَٱسۡتَقِیمُوا۟", %w[ف], "وا", "قوم"],
+      ["ٱئۡتِیَا", [], "", "أتی"]
+    ])
+  end
+
+  def test_passive_verbs_of_derived_forms
+    assert_prefix_postfix_root([
+      ["قُوتِلُوا۟", [], "وا", "قتل"], ["عُوقِبَ", [], "", "عقب"], ["فَتُقُبِّلَ", %w[ف], "", "قبل"],
+      ["وَزُلۡزِلُوا۟", %w[و], "وا", "زلزل"], ["زُحۡزِحَ", [], "", "زحزح"], ["بُعۡثِرَ", [], "", "بعثر"], ["ٱسۡتُجِیبَ", [], "", "جوب"]
+    ])
+  end
+
+  def test_prepositions_after_the_emphatic_lam
+    assert_prefix_postfix_root([
+      ["لَبِإِمَامࣲ", %w[ل ب], "", "أمم"], ["لَبِٱلۡمِرۡصَادِ", %w[ل ب ال], "", "رصد"], ["لَبِسَبِیلࣲ", %w[ل ب], "", "سبل"]
+    ])
+  end
+
+  def test_names_keep_their_letters_but_lose_their_prefixes
+    assert_prefix_postfix_root([
+      ["إِبۡرَ ٰ⁠هِیمَ", [], "", "إبراهیم"], ["وَإِبۡرَ ٰ⁠هِیمَ", %w[و], "", "إبراهیم"], ["بِإِبۡرَ ٰ⁠هِیمَ", %w[ب], "", "إبراهیم"],
+      ["لِإِبۡرَ ٰ⁠هِیمَ", %w[ل], "", "إبراهیم"], ["یَـٰۤإِبۡرَ ٰ⁠هِیمُ", %w[یا], "", "إبراهیم"], ["وَیَعۡقُوبَ", %w[و], "", "یعقوب"],
+      ["بِیُوسُفَ", %w[ب], "", "یوسف"], ["بِجَالُوتَ", %w[ب], "", "جالوت"], ["لِجَهَنَّمَ", %w[ل], "", "جهنم"], ["جَهَنَّمَ", [], "", "جهنم"],
+      ["بِبَابِلَ", %w[ب], "", "بابل"], ["وَإِسۡمَـٰعِیلَ", %w[و], "", "إسماعیل"], ["وَجِبۡرِیلَ", %w[و], "", "جبریل"],
+      ["لِّجِبۡرِیلَ", %w[ل], "", "جبریل"], ["وَزَكَرِیَّا", %w[و], "", "زكریا"], ["وَٱلۡإِنجِیلَ", %w[و ال], "", "إنجیل"],
+      ["ٱلطَّـٰغُوتِ", %w[ال], "", "طغو"], ["بِٱلطَّـٰغُوتِ", %w[ب ال], "", "طغو"]
+    ])
+  end
+
+  def test_short_words_with_a_hidden_weak_radical
+    assert_prefix_postfix_root([
+      ["وَٱلدَّمَ", %w[و ال], "", "دمو"], ["دَمࣰا", [], "", "دمو"], ["غَدࣰا", [], "", "غدو"], ["بِٱلۡوَادِ", %w[ب ال], "", "ودی"],
+      ["وَادࣲ", [], "", "ودی"], ["سَلۡ", [], "", "سأل"], ["تَقِ", [], "", "وقی"], ["مِمَّ", [], "", "من"]
+    ])
+  end
+
   def test_hunalika_is_the_same_word_as_huna
     # "there" and "here": هُنَا with the ل + ك of distance or the هَا of attention, not a noun with the pronoun ك or نا
     %w[هُنَا هُنَالِكَ هُنَاكَ هَـٰهُنَا هَـٰهُنَاۤ هَـٰهُنَاۗ هنا هنالك].each do |word|

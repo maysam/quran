@@ -1,5 +1,35 @@
 # Changelog
 
+## [2.8.2] - 2026-12-22
+
+### Fixed
+- `بَیۡنَ` ("between") is an adverb of place, not a noun from a root: it is now a particle `بین` with its pronouns (`بَیۡنَهُمۡ`, `وَبَیۡنَكُمۡ`), 120 occurrences. This also removes the bogus root بنك of `وَبَیۡنَكَ`, `وَبَیۡنَهُۥ`. Words that do come from the root ب ی ن stay: `بَیِّنَة`, `بَیَان`, `بَیَّنَّا`, `تَبَیَّنَ`
+- `بِأَنَّ` and `بِأَنۡ` were already the particle (`أَنَّ` "that"), not from ب ی ن; `بِأَنَّهُمۡ` was fixed in 2.8.0
+
+## [2.8.1] - 2026-12-22
+
+### Fixed
+- `ٱسۡتَكَانُوا۟` (Form X with a long alef) is from سكن, not كون
+
+## [2.8.0] - 2026-12-22
+
+### Fixed
+- `بِأَنَّهُمۡ`, `بِأَنَّكُمُ`, `بِأَنَّنَا`, `لِأَنَّهُ` … are بِ/لِ + the particle `أَنَّ` + a pronoun (28 occurrences); they were read as فِعَل of بین with a made-up postfix `نهم`
+- The whole class of "no weight fits" words, 426 distinct words before, is down to 4 (plus the ۞ ۩ marks): `فَوَرَبِّ`, `فَوَرَبِّكَ`, `وَتَٱللَّهِ`, `وَٱلۡعَنۡهُمۡ`
+  - Energetic nun before a pronoun (`لَأَقۡتُلَنَّكَ`, `لَنُبَیِّتَنَّهُۥ`), two pronouns after a verb (`أَنَسۡقِیكُمُوهُ`, `یُرِیكَهُمُ`), and the dental ت of `حَصَدتُّمۡ`, `وَجَدتُّم`, `وَعَدتَّهُمۡ` (roots وجد, وعد, صدد)
+  - Doubled nouns and verbs of Forms VII-X (`مَوَدَّة`, `مُسۡتَقَرّ`, `مُصۡفَرّ`, `ٱسۡتَحَقَّ`, `یَسۡتَحِبُّ`, `تَبۡیَضُّ`, `یَخِصِّمُونَ`, `كِذَّاب`, `مُدۡهَامَّتَان`)
+  - Words ending in a doubled ی (`عَرَبِیّ`, `سُخۡرِیّ`, `جَاهِلِیَّة`, `رَهۡبَانِیَّة`, `حَوَارِیُّونَ`, `وَ ٰ⁠لِدَیَّ`, `بَنِیَّ`, `مُصۡرِخِیَّ`)
+  - Imperatives that end in the joining kasra before ٱل (`فَٱرۡجِعِ`, `وَٱذۡكُرِ`), the passive of Form III (`قُوتِلُوا۟`, `عُوقِبَ`, `بُورِكَ`), `لَبِ…` (emphatic لَ + بِ)
+  - Proper names and loanwords keep their letters but lose their prefixes (`بِإِبۡرَ ٰ⁠هِیمَ`, `وَیَعۡقُوبَ`, `لِجَهَنَّمَ`, `ٱلۡإِنجِیل`, `ٱلطَّـٰغُوت`)
+  - Short nouns and verbs with a hidden weak letter (`دَم` دمو, `غَد` غدو, `وَاد` ودی, `سَلۡ` سأل, `تَقِ` وقی, `مِمَّ` من)
+- `ٱسۡتَجِیبُوا۟` and `ٱسۡتَعِینُوا۟` are from جوب and عون (not جیب, عین), `ذُرِّیَّة` from ذرر, `تَحِیَّة` from حیی
+- Compared all 21,106 distinct words before and after and read every change: 420 previously unanalysed words gained a reading and 107 words that already had one changed (mostly the `ون`/`ین`/`ینَّ` postfix cut, `ـَتَیۡنِ`, `ـتُّم`, and roots like دین, جوب). Not every one is certain: `أَیَّدتُّكَ`, `وَشَفَتَیۡنِ` and `ذَرۡوࣰا` were wrong before and are still wrong
+
+### Added
+- Test that reads the whole corpus and lists the only words allowed to stay unanalysed, so a new error class cannot hide
+- 11 class tests (particle أَنَّ after بِ/لِ, energetic nun, two pronouns, dental ت, doubled ی, geminate derived forms, imperatives, passives, emphatic لَ, names, short words)
+- The test helper `assert_prefix_postfix_root` lists every mismatch at once
+
 ## [2.7.6] - 2026-12-14
 
 ### Fixed

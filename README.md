@@ -5,7 +5,7 @@ A beautiful static website displaying all verses of the Holy Quran with comprehe
 ## Features
 
 - **Individual Verse Pages**: Each verse has its own dedicated page with full navigation
-- **Root Index**: Browse the ~2,400 roots and particles of the Quran alphabetically
+- **Root Index**: Browse the ~2,100 roots and particles of the Quran alphabetically
 - **Root Pages**: Each root lists its word forms and all their occurrences across the Quran
 - **Arabic RTL Support**: Proper right-to-left text rendering with Amiri font
 - **Root-Based Indexing**: Prefixes and postfixes stripped and every word reduced to its root using its vowels and weight (وزن)
@@ -52,7 +52,7 @@ The site will be available at `http://localhost:4000`
 │   ├── verse.html       # Verse page template
 │   └── word.html        # Word page template
 ├── _verses/             # Generated verse markdown files (6348 files)
-├── _words/              # Generated root/particle pages (~2,400 files)
+├── _words/              # Generated root/particle pages (~2,100 files)
 ├── admin/               # Decap CMS admin interface
 │   ├── config.yml       # CMS configuration
 │   └── index.html       # CMS entry point
@@ -73,7 +73,7 @@ The site will be available at `http://localhost:4000`
 The `generate-verses.rb` script processes the Quran text and creates:
 - **6,348 verse pages** in `_verses/`
 - **Surah numbering** in `_data/surahs.json`
-- **~2,400 root and particle pages** in `_words/`
+- **~2,100 root and particle pages** in `_words/`
 - **Word index page** at `/words/`
 - **Word occurrence data** in `_data/words.json`
 
@@ -124,6 +124,11 @@ Measured against the Quranic Arabic Corpus segmentation: prefixes are stripped c
 words, postfixes for 96.9%, and 95.3% of root-bearing words get the corpus root.
 
 Run the tests with `ruby scripts/test_remove_arabic_diacritics.rb`.
+
+A word that no weight explains is returned whole as its own "root" (`kind: :unknown`). The tests read the whole
+corpus and fail when any word other than a short, documented list is left unanalysed, so a new grammatical
+error class shows up as a failing test instead of a silent wrong root. Proper names, loanwords and a few
+irregular nouns live in `ARABIC_NAME_AND_LOANWORD_ENTRIES` in `lib/arabic_utils.rb`.
 
 Access the word index at: `/words/`
 

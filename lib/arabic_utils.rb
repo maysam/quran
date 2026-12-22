@@ -122,6 +122,7 @@ ARABIC_PARTICLE_ENTRIES = %w[
   الّذی الّتی الّذین الّذان الّتان الّاتی=اللاتی الّاءی=اللائی
   هاذا=هذا هاذه=هذه هاذان=هذان هاذین=هذین هاؤلاء=هؤلاء ذالك=ذلك ذالكم=ذلكم ذالكما=ذلكما تلك تلكم تلكما
   ألاءك=أولئك ألاء=أولاء ألوا=أولو ألی=أولی ألات=أولات ذا ذو ذی ذات ذوا
+  بَیۡن=بین مِمَّ=من هَلُمَّ إِلَّمۡ=إن هَاؤُم=هاؤم
   هُنَا هُنَالِك=هنا هُنَاك=هنا هَاهُنَا=هنا
   هو هی هم هما هنّ أنا نحن أنت أنتم أنتما أنتنّ
 ].freeze
@@ -131,7 +132,8 @@ ARABIC_ALEF_MAQSURA_PARTICLE_STARTS = %w[عل إل حتّ لد مت أنّ بل]
 ARABIC_PRONOUN_BEARING_PARTICLES = {
   'علی' => 'على', 'إلی' => 'إلى', 'لدی' => 'لدى', 'فی' => 'فی', 'من' => 'من', 'عن' => 'عن', 'مع' => 'مع',
   'إن' => 'إن', 'ءن' => 'إن', 'أن' => 'أن', 'لكن' => 'لكن', 'لاكن' => 'لكن', 'لعل' => 'لعلّ', 'إیا' => 'إیّا',
-  'لدن' => 'لدن', 'كأن' => 'كأنّ', 'لیت' => 'لیت'
+  'لدن' => 'لدن', 'كأن' => 'كأنّ', 'لیت' => 'لیت',
+  'بین' => 'بین' # "between": an adverb of place, not a noun from a root (the sukun on ی tells it from بَیَان)
 }.freeze
 # A preposition prefix on a bare attached pronoun (لَهُۥ, بِهِمۡ, لَكُمۡ): the stem is the pronoun
 ARABIC_ATTACHED_PRONOUNS = {
@@ -152,7 +154,7 @@ ARABIC_IRREGULAR_ROOTS = {
   'عَرَاء' => 'عری', 'تَرۡدَى' => 'ردی', 'تُكۡوَى' => 'كوی', # as common roots, ردی and كوی would claim أَرَادَا (رود) and وَیۡكَأَنَّ
   # names and loanwords whose last letters look like a postfix or a weight's ending (قَارُون is not قار + ون,
   # هَامَان is not فَعْلَان), or whose letters fit no weight
-  'قَارُون' => 'قرن', 'هَامَان' => 'همن', 'إِسۡتَبۡرَق' => 'برق', 'إِنسِیّ' => 'نسی', 'إِنسِی' => 'نسی'
+  'قَارُون' => 'قرن', 'هَامَان' => 'همن',  'إِسۡتَبۡرَق' => 'برق', 'إِنسِیّ' => 'نسی', 'إِنسِی' => 'نسی'
 }.freeze
 
 # --- weights ------------------------------------------------------------------
@@ -174,22 +176,36 @@ ARABIC_WEIGHT_TEMPLATES = [
   'فِعَال', 'فَعَال', 'فُعَال', 'فُعُول', 'فَعُول', 'فَعِیل', 'فُعَیْل', 'فَعْلَان', 'فُعْلَان', 'فِعْلَان', 'فَعْلَى', 'فُعْلَى',
   'أَفْعَال', 'أَفْعِلَة', 'أَفْعُل', 'فَوَاعِل', 'فَعَائِل', 'مَفَاعِل', 'مَفَاعِیل', 'تَفْعِیل', 'تَفْعِلَة', 'مَفْعِل', 'مَفْعَل',
   'مِفْعَال', 'مِفْعَل', 'إِفْعَال', 'اِفْتِعَال', 'اِسْتِفْعَال', 'اِنْفِعَال', 'تَفَعُّل', 'تَفَاعُل', 'فُعَلَاء', 'أَفْعِلَاء',
-  'فُعَّال', 'فَعَّال', 'فِعِّیل', 'فَعْلَاء', 'فَیْعَال', 'فِعْلَى', 'أَفَاعِیل', 'أَفَاعِل', 'تَفَاعِیل', 'فَیَاعِیل', 'فُعَّل', 'فَعَالَى', 'فُعَالَى', 'فُعِّیل', 'اُسْتُفْعِل', 'فِعَل', 'فُعُل', 'فُعَل', 'فَعِل', 'فَعُل', 'فَیْعِل', 'فَیْعَل'
+  'فُعَّال', 'فَعَّال', 'فِعِّیل', 'فَعْلَاء', 'فَیْعَال', 'فِعْلَى', 'أَفَاعِیل', 'أَفَاعِل', 'تَفَاعِیل', 'فَیَاعِیل', 'فُعَّل', 'فَعَالَى', 'فُعَالَى', 'فُعِّیل', 'اُسْتُفْعِل', 'فِعَل', 'فُعُل', 'فُعَل', 'فَعِل', 'فَعُل', 'فَیْعِل', 'فَیْعَل',
+  # plurals and nouns: أَشِدَّاء, أَحِبَّاء; مَلَكُوت; تَهْلُكَة
+  'أَفِعَّاء', 'فَعَلُوت', 'تَفْعُلَة',
+  # the participle of Form IX (مُسۡوَدّ, مُصۡفَرّ, مُخۡضَرَّة) and مُدۡهَامَّتَان
+  'مُفْعَلّ', 'مُفْعَالّ',
+  # passive of Form V (تُقُبِّلَ)
+  'تُفُعِّل'
 ].freeze
-ARABIC_QUADRILITERAL_WEIGHT_TEMPLATES = ['فَعْلَل', 'مُفَعْلِل', 'فِعْلَال', 'فَعْلَال', 'تَفَعْلَل'].freeze
+# The ending ـِیّ (nisba): عَرَبِیّ, سُخۡرِیّ, ظِهۡرِیّ, جَاهِلِیّ, رَهۡبَانِیّ, حَوَارِیّ. A plain weight plus the pronoun ی explains
+# many words ending in ـِیّ better (لَقَوِیٌّ, مَرۡضِیّ), so these only win with a known root.
+ARABIC_NISBA_WEIGHT_TEMPLATES = ['فَعَلِیّ', 'فَعْلِیّ', 'فُعْلِیّ', 'فِعْلِیّ', 'فَاعِلِیّ', 'فَعْلَانِیّ', 'فَعَّانِیّ', 'فَعَالِیّ'].freeze
+# Passive perfect of Form III (قُوتِلُوا۟, عُوقِبَ, بُورِكَ). Not an imperfect (تُولِجُ, یُوقِنُ) and not before a weak last radical (دُونِی).
+ARABIC_PASSIVE_FORM_III_WEIGHT_TEMPLATES = ['فُوعِل'].freeze
+# فِعَّال (كِذَّاب, حِسَّاب) only for roots without weak letters: إِیَّای is a pronoun-bearing particle, not a فِعَّال of أیی
+ARABIC_STRONG_ROOT_WEIGHT_TEMPLATES = ['فِعَّال'].freeze
+ARABIC_QUADRILITERAL_WEIGHT_TEMPLATES = ['فَعْلَل', 'فُعْلِل', 'مُفَعْلِل', 'مُفَعْلَل', 'فِعْلَال', 'فَعْلَال', 'تَفَعْلَل'].freeze
 # imperatives: only when the word ends in sukun (ٱعۡبُدۡ) or carries an ending (ٱعۡبُدُوا۟)
 ARABIC_IMPERATIVE_WEIGHT_TEMPLATES = ['اُفْعُل', 'اِفْعِل', 'اِفْعَل', 'أَفْعِل', 'اِفْتَعِل', 'اِسْتَفْعِل', 'اِنْفَعِل'].freeze
 # imperfect verbs: each prefix ی/ت/ن/أ combined with the Form I-X stems
 ARABIC_IMPERFECT_WEIGHT_TEMPLATES = ARABIC_IMPERFECT_PREFIXES.flat_map do |imperfect_prefix|
   ['فْعل', 'فَعِّل', 'فَعَّل', 'فَاعِل', 'فَاعَل', 'تَفَعَّل', 'تَفَاعَل', 'نْفَعِل', 'فْتَعِل', 'فْتَعَل', 'سْتَفْعِل', 'سْتَفْعَل', 'فَعْلِل',
-   'فَّعَّل', 'فَّاعَل'] # یَذَّكَّرُونَ: assimilated Form V/VI
+   'فَّعَّل', 'فَّاعَل', 'فْعَلّ', 'فِعِّل'] # یَذَّكَّرُونَ; تَبۡیَضُّ (IX); یَخِصِّمُونَ (VIII assimilated): assimilated Form V/VI
     .map { |stem_template| imperfect_prefix + stem_template }
 end.freeze
 
 # Hollow weights: the middle radical surfaces as a long vowel (ا/و/ی), e.g. قَال, قِیل, یَقُول, یُقِیم, مُسْتَقِیم
 ARABIC_HOLLOW_WEIGHT_TEMPLATES = [
   'فَعل', 'فِعل', 'فُعل', 'أَفَعل', 'مُفِعل', 'اِسْتَفَعل', 'مُسْتَفِعل', 'اِفْتَعل', 'مُفْتَعل', 'اِنْفَعل', 'إِفَعلَة',
-  'اِسْتِفَعلَة', 'مَفَعل', 'مَفِعل', 'مَفُعل'
+  'اِسْتِفَعلَة', 'مَفَعل', 'مَفِعل', 'مَفُعل',
+  'اِسْتَفِعل', 'اُسْتُفِعل' # the imperative ٱسۡتَجِیبُوا۟ and the passive ٱسۡتُجِیبَ of Form X
 ].freeze
 ARABIC_HOLLOW_IMPERFECT_WEIGHT_TEMPLATES = ARABIC_IMPERFECT_PREFIXES.flat_map do |imperfect_prefix|
   ['فُعل', 'فِعل', 'فَعل', 'سْتَفِعل', 'سْتَفَعل', 'فْتَعل', 'نْفَعل'].map { |stem_template| imperfect_prefix + stem_template }
@@ -197,9 +213,10 @@ end.freeze
 
 # Geminate weights: the 2nd and 3rd radicals are one doubled letter whose vowel moved forward,
 # e.g. یُحِبُّ (حبب), أَشَدُّ (شدد), مُضِلّ (ضلل). Written like hollow weights, matched with ع = ل.
-ARABIC_GEMINATE_WEIGHT_TEMPLATES = ['أَفَعل', 'أَفِعل', 'مُفِعل', 'مُسْتَفِعل', 'اِفْتَعل', 'مُفْتَعل'].freeze
+ARABIC_GEMINATE_WEIGHT_TEMPLATES = ['أَفَعل', 'أَفِعل', 'مُفِعل', 'مُسْتَفِعل', 'اِفْتَعل', 'مُفْتَعل',
+                                    'مَفَعل', 'مَفِعل', 'مَفُعل', 'مُسْتَفَعل', 'اِسْتَفَعل', 'اِسْتَفِعل'].freeze
 ARABIC_GEMINATE_IMPERFECT_WEIGHT_TEMPLATES = ARABIC_IMPERFECT_PREFIXES.flat_map do |imperfect_prefix|
-  ['فُعل', 'فِعل', 'فَعل'].map { |stem_template| imperfect_prefix + stem_template }
+  ['فُعل', 'فِعل', 'فَعل', 'سْتَفِعل', 'سْتَفَعل'].map { |stem_template| imperfect_prefix + stem_template } # یَسۡتَحِبُّ
 end.freeze
 
 # Weights that lost weak radicals entirely: [template, { missing radical index => implied letter }],
@@ -233,7 +250,7 @@ ARABIC_COMMON_ROOTS = %w[
   ألم أله ألو أمد أمر أمم أمن أمو أنث أنس أنف أهل أوب أول أین أیی بأس بتر بحث بحر بخل بدأ بدل بدو
   برأ برر برق برك بسط بشر بصر بطن بعث بعد بعض بغی بقر بقی بكر بكی بلد بلغ بلو بنو بنی بهت بوأ بور
   بیت بیع بین تبع ترب ترك تقی تلو تمم توب ثبت ثقل ثمر ثمن ثوب جبر جبل جدل جرم جری جزی جسد جعل جلد
-  جلس جمع جمل جنب جند جنن جهد جهل جهنم جوع جیأ جیب حبب حبس حبط حجب حجج حجر حدث حذر حرب حرث حرج حرر
+  جلس جوب جمع جمل جنب جند جنن جهد جهل جهنم جوع جیأ جیب حبب حبس حبط حجب حجج حجر حدث حذر حرب حرث حرج حرر
   حرص حرف حرق حرك حرم حزب حزن حسب حسد حسر حسن حشر حصد حصن حضر حطم حفظ حقق حكم حكی حلف حلل حلم حمل
   حمی حوت حور حوط حول حیق حین حیی خبث خبر ختم خدع خذل خرب خرج خزن خزی خسر خشع خشی خصم خطأ خطب خفف
   خفی خلد خلص خلط خلف خلق خلو خمر خوض خوف خون خیر دبر دخل درج درس درك دعو دفع دلل دمر دمو دنو دهر
@@ -263,7 +280,9 @@ ARABIC_COMMON_ROOTS = %w[
 ARABIC_PROCLITIC_LAYERS = [
   [['أ', [:fatha]], ['ء', [:fatha]], ['ت', [:fatha]]],               # interrogative ءَ, oath تَ
   [['و', [:fatha]], ['ف', [:fatha]]],                               # conjunctions
+  [['ت', [:fatha]]],                                                # oath تَ after a conjunction (وَتَٱللَّهِ)
   [['یا', nil]],                                                    # vocative یَـٰ (وَیَـٰقَوۡمِ)
+  [['ل', [:fatha]]],                                                # emphatic لَ before a preposition (لَبِإِمَامࣲ)
   [['ب', [:kasra]], ['ل', [:kasra, :fatha, :sukun]], ['ك', [:fatha]], ['س', [:fatha]]], # prepositions, لَ, لۡ, future سَ
   [['ال', nil], ['ل', nil]]                                         # article (ل alone: the article after لِ, لِلنَّاسِ)
 ].freeze
@@ -274,10 +293,13 @@ ARABIC_PROCLITIC_SCORES = {
 }.freeze
 ARABIC_PRONOUN_SUFFIXES = %w[ه ها هم هما هن ك كم كما كن نی نا ی].freeze
 ARABIC_INFLECTION_SUFFIXES = %w[ون ین ان ات وا و ة ت تم تما تن تا ن ا نا ءذ].freeze # ءذ: یَوۡمَىِٕذ, حِینَىِٕذ
+ARABIC_DOUBLE_PRONOUN_SUFFIXES = %w[نیه نیها نیهم كهم كها كه كموه كموها كموهم كموهن ناكه ناكها ناكهم ناكموه ناكموها ناكموهم ونن وننی].freeze
 ARABIC_SUFFIX_CANDIDATES = (
   [''] + ARABIC_PRONOUN_SUFFIXES + ARABIC_INFLECTION_SUFFIXES +
   (ARABIC_INFLECTION_SUFFIXES + ['ی']).product(ARABIC_PRONOUN_SUFFIXES).map(&:join) + # ی: dual/plural construct, یَدَیۡهِ
-  %w[تمو تموه تموها تموهم تموهن تمونا تمونی تمون] # تمون: the ی of نی dropped, أَشۡرَكۡتُمُونِ
+  %w[تمو تموه تموها تموهم تموهن تمونا تمونی تمون تان تین] + # تمون: the ی of نی dropped, أَشۡرَكۡتُمُونِ
+  # a second pronoun after the first: أَكۡفِلۡنِیهَا, یَسۡـَٔلۡكُمُوهَا, یُرِیكُمُوهُمۡ, فَأَسۡقَیۡنَـٰكُمُوهُ, أَتُمِدُّونَنِ
+  ARABIC_DOUBLE_PRONOUN_SUFFIXES
 ).uniq.freeze
 
 # endings of perfect verbs before which a final weak radical drops: رَمَوۡا, خَلَتۡ (but رَمَیۡنَا keeps it)
@@ -403,7 +425,26 @@ ARABIC_PARTICLE_LOOKUP = build_arabic_entry_lookup(
     [particle_start + ARABIC_ALEF_MAQSURA, (particle_start + ARABIC_ALEF_MAQSURA).delete(ARABIC_SHADDA)]
   end
 )
-ARABIC_IRREGULAR_ROOT_LOOKUP = build_arabic_entry_lookup(ARABIC_IRREGULAR_ROOTS)
+# Proper names, loanwords and irregular nouns whose letters fit no weight (written as letters=root, shadda kept).
+# A name is its own root, so only its prefixes (وَ بِ لِ لَ یَـٰ ٱل) and pronouns are stripped: بِإِبۡرَ ٰ⁠هِیمَ = بِ + إبراهیم.
+# Feminine words are listed with their ة as well, because the ة is split off before the lookup.
+ARABIC_NAME_AND_LOANWORD_ENTRIES = %w[
+  إبراهیم إبلیس إدریس إسراءیل إسماعیل جبریل میكىل=میكال یأجوج یعقوب یوسف جالوت بابل جهنّم=جهنم زكریّا=زكریا
+  إنجیل فردوس سندس خنزیر=خنزیر خنازیر=خنزیر زنجبیل سلسبیل عنكبوت هدهد لؤلؤ لؤلوء=لؤلؤ خرطوم حلقوم=حلق یحموم=حمم قمطریر زمهریر
+  عفریت قطمیر قراطیس=قرطس سرادق سجلّ=سجل عبقریّ=عبقر غرابیب=غرب ضفادع=ضفدع حناجر=حنجر كواكب=كوكب قناطیر=قنطر
+  ینابیع=نبع ینبوع=نبع سنبل سنبلة=سنبل شرذمة=شرذم عتلّ=عتل جلابیب=جلب سرابیل=سربل سلاسل=سلسل سلسلة=سلسل أبابیل=أبل
+  قواریر=قرر أخدود=خدد جبلّ=جبل جبلّة=جبل زبانیة=زبن أیكة=أیك ءیكة=أیك ثمانیة=ثمن أعجمیّ=عجم ءاعجمیّ=عجم علانیة=علن سعة=وسع
+  مطمءنّ=طمأن مطمءنّة=طمأن اطمءنّ=طمأن اطمأنن=طمأن اشمأزّ=شمأز اسطاع=طوع كبریاء=كبر موءودة=وأد متعال=علو
+  امرأ=مرأ امرأة=مرأ ألسن=لسن ألسنة=لسن أوعیة=وعی أیّىم=یوم منجّو=نجو تقشعرّ=قشعر نخلقكّم=خلق یهودیّ=هود
+  ضفدع=ضفدع ائتیا=أتی نعمّ=نعم طاغوت=طغو لءیكة=أیك الاسم=سمو أیّوب قدّوس زقّوم قیّوم منقلب=قلب
+  امرؤا=مرأ موءدة=وأد لؤلء=لؤلؤ اطمأنّ=طمأن أتمر=أمر مطویّ=طوی مبنیّة=بنی مرضیّة=رضی أمنیّة=منی زیتونة=زیت زیتون=زیت كافور
+  زخرف تنّور=تنر ناقور=نقر حسرتى=حسر ویلتى=ویل أسفى=أسف یبنؤمّ=بنی الغوا=لغو استكان=سكن اسم=سمو سَلۡ=سأل
+].map { |entry| entry.split('=') }.map { |spelling, root| [spelling, root || spelling] }.freeze
+# Very short nouns: only as a whole word, and only after the prefixes that cannot be mistaken for their own first letter
+# (وَاد is not و + اد, but فَوَاق is not ف + واق)
+ARABIC_SHORT_NOUN_ENTRIES = [%w[واد ودی], %w[وال ولی], %w[واق وقی], %w[دم دمو], %w[غد غدو], %w[سَلۡ سأل], %w[تَقِ وقی]].freeze
+ARABIC_SHORT_NOUN_LOOKUP = build_arabic_entry_lookup(ARABIC_SHORT_NOUN_ENTRIES)
+ARABIC_IRREGULAR_ROOT_LOOKUP = build_arabic_entry_lookup(ARABIC_IRREGULAR_ROOTS.to_a + ARABIC_NAME_AND_LOANWORD_ENTRIES)
 ARABIC_IMPERATIVE_IRREGULARS = %w[كل خذ].freeze # never preceded by the interrogative أَ
 
 # --- weight matching ----------------------------------------------------------------
@@ -436,6 +477,9 @@ COMPILED_ARABIC_WEIGHT_TEMPLATES = (
   ARABIC_WEIGHT_TEMPLATES.map { |template| { template: template } } +
   ARABIC_IMPERFECT_WEIGHT_TEMPLATES.map { |template| { template: template, imperfect: true, verbal: true } } +
   ARABIC_QUADRILITERAL_WEIGHT_TEMPLATES.map { |template| { template: template } } +
+  ARABIC_STRONG_ROOT_WEIGHT_TEMPLATES.map { |template| { template: template, strong_radicals_only: true } } +
+  ARABIC_NISBA_WEIGHT_TEMPLATES.map { |template| { template: template, penalty: 2 } } +
+  ARABIC_PASSIVE_FORM_III_WEIGHT_TEMPLATES.map { |template| { template: template, passive_form_iii: true } } +
   ARABIC_IMPERATIVE_WEIGHT_TEMPLATES.map { |template| { template: template, imperative: true, verbal: true } } +
   ARABIC_HOLLOW_WEIGHT_TEMPLATES.map { |template| { template: template, weak_middle: true } } +
   ARABIC_HOLLOW_IMPERFECT_WEIGHT_TEMPLATES.map { |template| { template: template, weak_middle: true, imperfect: true, verbal: true } } +
@@ -498,6 +542,7 @@ def match_arabic_weight(stem_units, weight_definition)
   radicals = []
   hamza_carrier_read = false
   weak_alternatives = {}       # radical index => letters it may also be (a long alef, alef maqsura, hamza, implied …)
+  hollow_indexes = []          # radicals shown by the long vowel of a hollow weight
   written_weak_indexes = []    # a written و/ی: may only be its twin (ٱلۡقِیَـٰمَة ← قوم, ٱلرِّیَـٰح ← روح)
   match_score = 0
   template_slots.each_with_index do |slot, slot_index|
@@ -523,6 +568,7 @@ def match_arabic_weight(stem_units, weight_definition)
         return nil unless ARABIC_WEAK_LETTERS.include?(stem_unit.letter) && stem_unit.vowel.nil?
         return nil unless preceding_vowel.nil? || ARABIC_LONG_VOWEL_LETTERS.fetch(preceding_vowel, []).include?(stem_unit.letter)
         match_score += 2 # the long vowel of a hollow weight is as telling as a fixed letter
+        hollow_indexes << radical_index if template_slots.length > 3 && template_slots.first[:fixed] != 'م' # not دِین, طِین, عِین or مَعِین
       elsif stem_unit.letter == 'ا' && !root_hamza_carrier
         match_score -= 1 # weak radical surfaced as a long vowel outside a hollow weight
       end
@@ -569,6 +615,8 @@ def match_arabic_weight(stem_units, weight_definition)
   if weight_definition[:geminate]
     # the doubled letter must fill both the 2nd and 3rd radical slots (ع = ل)
     return nil unless stem_units[-2].from_shadda && radicals[1] == radicals[2]
+    # no doubled و/ی/ا in a noun of place or time: مَلِیّ is not مَفِعّ of ليي (تَحِیَّة is still تَفْعِلَة of حیی)
+    return nil if ARABIC_WEAK_LETTERS.include?(radicals[1]) && weight_definition[:template].start_with?('مَ')
     match_score += 2
   end
   return nil if radicals.compact.length != radicals.length
@@ -584,7 +632,7 @@ def match_arabic_weight(stem_units, weight_definition)
     root = "ذ#{root[1..]}"
   end
   { score: match_score, root: root, weak_alternatives: weak_alternatives,
-    written_weak_indexes: written_weak_indexes.uniq, hamza_carrier_read: hamza_carrier_read }
+    written_weak_indexes: written_weak_indexes.uniq, hollow_indexes: hollow_indexes, hamza_carrier_read: hamza_carrier_read }
 end
 
 # Weak radicals are ambiguous on the surface (قَالَ ← قول, بَاعَ ← بیع; سَمَاۤء ← سمو), so each one
@@ -597,9 +645,11 @@ def arabic_root_bonus(root)
 end
 ARABIC_COMMON_ROOT_BONUS = 3
 
+# ٱسۡتَجِیبُوا۟ and ٱسۡتَعِینُوا۟ come from جوب and عون, though جیب and عین are roots too
+ARABIC_HOLLOW_ROOTS_WITH_WAW = %w[جوب عون].freeze
 # The best-known reading among a root and its weak-letter variants (the root as written wins ties).
 # A written و/ی is only read as its twin when the written root is unknown and the twin is a common root.
-def arabic_best_root_reading(root, weak_alternatives, written_weak_indexes = [])
+def arabic_best_root_reading(root, weak_alternatives, written_weak_indexes = [], hollow_indexes = [])
   root_readings = arabic_root_variants(root, weak_alternatives)
   if root_readings.none? { |root_reading| arabic_root_bonus(root_reading).positive? }
     root_readings += root_readings.flat_map do |root_reading|
@@ -607,8 +657,9 @@ def arabic_best_root_reading(root, weak_alternatives, written_weak_indexes = [])
       arabic_root_variants(root_reading, written_twins).select { |twin_reading| ARABIC_COMMON_ROOTS[twin_reading] }
     end
   end
-  root_readings.each_with_index.max_by do |root_reading, reading_index|
-    [arabic_root_bonus(root_reading), -reading_index]
+    root_readings.each_with_index.max_by do |root_reading, reading_index|
+    preferred_waw = hollow_indexes.any? && ARABIC_HOLLOW_ROOTS_WITH_WAW.include?(root_reading)
+    [arabic_root_bonus(root_reading), preferred_waw ? 1 : 0, -reading_index]
   end.first
 end
 ARABIC_WRITTEN_WEAK_TWINS = { 'و' => %w[ی], 'ی' => %w[و] }.freeze
@@ -698,6 +749,7 @@ def arabic_suffix_penalty(suffix_text, stem_units, suffix_units)
   return 0 if suffix_text.empty?
   return 0 if suffix_text.start_with?('ات') # the feminine plural is the most reliable ending: ءَایَـٰتِنَا = ءای + ات + نا
   return 0 if suffix_text == 'ن' && suffix_units.first&.shadda # energetic nun: لَیَقُولُنَّ, تَكُونَنَّ
+  return 0 if suffix_units.first && arabic_energetic_nun_suffix?(suffix_text, suffix_units.first) # لَأَقۡتُلَنَّكَ
   # perfect-tense subject endings (فَعَلۡتُ, فَعَلۡنَا, فَعَلۡتُمۡ) follow a stem ending in sukun
   # (an unmarked consonant before them is a hidden sukun: كُنتَ)
   last_stem_unit = stem_units.last
@@ -709,18 +761,37 @@ def arabic_suffix_penalty(suffix_text, stem_units, suffix_units)
   # the feminine ت after fatha or a long ا: نِعۡمَتَ, قَالَتِ, صَلَاتِهِمۡ
   return 0 if suffix_text.start_with?('ت') && (last_stem_unit&.vowel == :fatha || last_stem_unit&.letter == 'ا')
   return 2 if suffix_text.length == 1 && ARABIC_INFLECTION_SUFFIXES.include?(suffix_text) && suffix_text != 'ة'
+  return 3 if ARABIC_DOUBLE_PRONOUN_SUFFIXES.include?(suffix_text) && !suffix_text.start_with?('ون') # a second pronoun is rarer than a plain ending
   1
+end
+
+# The doubled ن of the emphatic imperfect before a pronoun (لَأَقۡتُلَنَّكَ = ن + ك), unlike the ن of نَا that
+# merged with the stem's own ن (كُنَّا = كُنۡ + نَا)
+def arabic_energetic_nun_suffix?(suffix_text, first_suffix_unit)
+  first_suffix_unit.shadda && suffix_text.start_with?('ن') && suffix_text.length > 1 &&
+    !ARABIC_PRONOUN_SUFFIXES.include?(suffix_text) && ARABIC_PRONOUN_SUFFIXES.include?(suffix_text[1..])
 end
 
 # Cut a postfix off the remaining units. When the postfix's first letter carries shadda it has merged
 # with the stem's last letter (كُنَّا = كُنۡ + نَا), so the stem keeps a plain copy of that letter.
 def split_arabic_suffix(remaining_units, suffix_text)
   return [remaining_units, ''] if suffix_text.empty?
+  # the dual or plural ی and the pronoun ی are one letter with shadda: وَ ٰ⁠لِدَیَّ = والد + یی, مُصۡرِخِیَّ = مصرخ + یی
+  if suffix_text == 'یی'
+    return nil unless remaining_units.length > 1 && remaining_units.last.letter == 'ی' && remaining_units.last.shadda
+    return [remaining_units[0...-1], suffix_text]
+  end
   return nil unless remaining_units.length > suffix_text.length
   return nil unless arabic_units_text(remaining_units.last(suffix_text.length)) == suffix_text
+  # a doubled final ن is the energetic nun (تَكُونَنَّ = تَكُون + نّ), not ون + ن
+  return nil if suffix_text == 'ونن' && remaining_units.last.shadda
 
   stem_units = remaining_units[0, remaining_units.length - suffix_text.length]
+  # the د of the root and the ت of تُمۡ are written دتُّ (حَصَدتُّمۡ): the doubled ت is the ending's alone
+  return [stem_units, suffix_text] if suffix_text.start_with?('ت') && remaining_units[-suffix_text.length].shadda &&
+                                      %w[د ط ذ ث ظ].include?(stem_units.last&.letter)
   first_suffix_unit = remaining_units[-suffix_text.length]
+  return [stem_units, suffix_text] if arabic_energetic_nun_suffix?(suffix_text, first_suffix_unit)
   if first_suffix_unit.shadda && (suffix_text.length > 1 || suffix_text == 'ی') &&
      (stem_units.last&.letter != first_suffix_unit.letter || suffix_text == 'ی')
     stem_units += [ArabicLetterUnit.new(first_suffix_unit.letter, :sukun)]
@@ -758,8 +829,12 @@ def arabic_special_stem_analysis(stem_units, stripped_clitics, suffix_text)
     canonical_particle = find_arabic_entry(ARABIC_PARTICLE_LOOKUP, stem_units)
     canonical_particle = nil if stem_letters == 'م' && (stripped_clitics & %w[ل ب]).empty? # مَا shortens only after لِ/بِ: لِمَ
     return { score: 8, root: canonical_particle, stem: canonical_particle, kind: :particle } if canonical_particle
-  elsif pronoun_suffix && (stripped_clitics - %w[و ف أ ء]).empty? # these particles never follow بِ/لِ/كَ
+  elsif pronoun_suffix
     canonical_particle = ARABIC_PRONOUN_BEARING_PARTICLES[stem_letters.tr(ARABIC_ALEF_MAQSURA, 'ی')]
+    # these particles never follow بِ/لِ/كَ, except أَنَّ ("that"): بِأَنَّهُمۡ, لِأَنَّهُمۡ
+    allowed_prefixes = canonical_particle == 'أن' ? %w[و ف أ ء ب ل] : %w[و ف أ ء]
+    canonical_particle = nil unless (stripped_clitics - allowed_prefixes).empty?
+    canonical_particle = nil if canonical_particle == 'بین' && stem_units.any?(&:shadda) # بَیَّنَّا is a verb
     return { score: 9, root: canonical_particle, stem: canonical_particle, kind: :particle } if canonical_particle
   end
   # a feminine ending belongs to the irregular word, also when it is written ت before a pronoun:
@@ -769,10 +844,19 @@ def arabic_special_stem_analysis(stem_units, stripped_clitics, suffix_text)
     irregular_root = find_arabic_entry(ARABIC_IRREGULAR_ROOT_LOOKUP, stem_units + [ArabicLetterUnit.new('ة')])
   end
   irregular_root ||= find_arabic_entry(ARABIC_IRREGULAR_ROOT_LOOKUP, stem_units) unless suffix_text.start_with?('ة')
+  # a one- or two-letter stem plus two pronouns is mostly a longer word: تَرَكَهُ is ترك + ه, not تَرَ + كه
+  irregular_root = nil if stem_units.length <= 2 && ARABIC_DOUBLE_PRONOUN_SUFFIXES.include?(suffix_text)
   if irregular_root && !(stripped_clitics.include?('أ') && ARABIC_IMPERATIVE_IRREGULARS.include?(stem_letters))
     # two bare letters before a pronoun prove little; a doubled last one (أُمِّهِۦ) is certain
-    irregular_score = stem_units.length <= 2 && pronoun_suffix && !stem_units.last.shadda ? 4 : 10
+    irregular_score = stem_units.length <= 2 && pronoun_suffix && !stem_units.last.shadda ? 4 : (stem_units.length >= 6 ? 14 : 10) # a long stem that matches letter for letter is certain
     return { score: irregular_score, root: irregular_root, stem: arabic_stem_text(stem_units, suffix_text), kind: :root }
+  end
+  if suffix_text.empty?
+    short_noun_root = find_arabic_entry(ARABIC_SHORT_NOUN_LOOKUP, stem_units)
+    allowed_clitics = stem_letters.start_with?('و') ? %w[ب ل ال] : %w[و ف ب ل ال]
+    if short_noun_root && (stripped_clitics - allowed_clitics).empty?
+      return { score: 10, root: short_noun_root, stem: arabic_stem_text(stem_units, suffix_text), kind: :root }
+    end
   end
   return nil unless suffix_text.empty? || pronoun_suffix
 
@@ -853,14 +937,21 @@ def compute_arabic_word_analysis(word)
         next if weight_definition[:verbal] && noun_context
         # تُمۡ only follows perfect verbs, so أَبَشَّرۡتُمُونِی is أَ + بَشَّرَ, not the imperfect أُفَعَّل
         next if weight_definition[:template] == 'أفَعَّل' && suffix_text.start_with?('تم')
-        next if weight_definition[:imperative] && suffix_text.empty? && !ends_without_case_vowel
+        # an imperative ends in sukun; a kasra is only the joining vowel before a wasla: فَٱرۡجِعِ ٱلۡمَلَأُ
+        joining_kasra = final_vowel == :kasra && stem_units.first.letter == 'ا'
+        next if weight_definition[:imperative] && suffix_text.empty? && !ends_without_case_vowel && !joining_kasra
+        # a nisba never begins with a letter that is far likelier a prefix (مَرۡضِیّ is مَفۡعِیّ of رضی, لَقَوِیّ is لَ + قَوِیّ)
+        next if weight_definition[:penalty] && %w[م و ف ل أ].include?(stem_units.first.letter)
+        next if weight_definition[:passive_form_iii] &&
+                (ARABIC_IMPERFECT_PREFIXES.include?(stem_units.first.letter) || ARABIC_WEAK_LETTERS.include?(stem_units.last.letter))
 
         match_result = match_arabic_weight(expanded_stem_units, weight_definition)
         next unless match_result
 
         root_reading = arabic_best_root_reading(match_result[:root], match_result[:weak_alternatives],
-                                                match_result[:written_weak_indexes])
-        weight_score = match_result[:score]
+                                                match_result[:written_weak_indexes], match_result[:hollow_indexes])
+        next if weight_definition[:strong_radicals_only] && root_reading.match?(/[وی]/)
+        weight_score = match_result[:score] - weight_definition[:penalty].to_i
         # ءَا read as أَأۡ (ءَامَنَ ← أمن) only for known roots; ءَایَـٰت is a plural in ات, not أَفْعَال
         weight_score -= 3 if match_result[:hamza_carrier_read] && !ARABIC_COMMON_ROOTS[root_reading]
         consider_analysis.call(
