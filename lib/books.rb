@@ -20,6 +20,7 @@ require_relative 'arabic_utils'
 require_relative 'text_units'
 require_relative 'names'
 require_relative 'narrators'
+require_relative 'source_repairs'
 
 BOOKS_DIR = File.join(__dir__, '..', '_books')
 SOURCES_DIR = File.join(__dir__, '..', 'sources')
@@ -50,8 +51,16 @@ INDEX_BOOKS = [
   { key: 'faqih', name: 'Al-Faqih', full_list: false }
 ].freeze
 
+# A downloaded text; the hadiths of al-Kafi and al-Faqih come with the repairs of lib/source_repairs.rb applied
 def load_source(file_name)
-  JSON.parse(Zlib::GzipReader.open(File.join(SOURCES_DIR, file_name), &:read))
+  data = JSON.parse(Zlib::GzipReader.open(File.join(SOURCES_DIR, file_name), &:read))
+  book_key = File.basename(file_name, '.json.gz')
+  data['volumes']&.each do |volume|
+    volume['hadiths'].each do |hadith|
+      hadith['arabicText'] = repair_source_text(book_key, volume['volume'], hadith['id'], hadith['arabicText'])
+    end
+  end
+  data
 end
 
 def escape_html(text)

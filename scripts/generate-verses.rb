@@ -530,32 +530,106 @@ narrators = named.filter_map do |name, occurrences|
   chain_count = occurrences.count { |occurrence| occurrence[:chain] }
   [name, chain_count] if chain_count.positive?
 end.sort_by { |name, chain_count| [-chain_count, name] }
-narrator_items = narrators.map do |name, chain_count|
-  "  <li><a href=\"#{name_url(name)}\" lang=\"ar\">#{name}</a> <small>#{chain_count}</small></li>"
+# the narrators index works like the word index: a card per first letter, then each letter's narrators in
+# alphabetical order, NARRATORS_PER_PAGE to a page; the most frequent narrators are shown under the letters
+NARRATORS_PER_PAGE = 96
+NARRATORS_MOST_FREQUENT = 24
+narrator_card_html = lambda do |name, chain_count|
+  <<~HTML
+    <div class="word-card">
+      <a href="#{name_url(name)}">
+        <div class="word-arabic">#{name}</div>
+        <div class="word-count">#{chain_count} chain#{'s' if chain_count != 1}</div>
+      </a>
+    </div>
+  HTML
+end
+narrator_letter_groups = narrators.group_by { |name, _| name[0] }.sort.to_h
+narrator_letter_cards = narrator_letter_groups.map do |letter, letter_narrators|
+  <<~HTML
+    <div class="alphabet-card">
+      <a href="/narrators/#{letter.ord}/">
+        <div class="alphabet-letter">#{letter}</div>
+        <div class="alphabet-count">#{letter_narrators.length} narrator#{'s' if letter_narrators.length != 1}</div>
+      </a>
+    </div>
+  HTML
 end.join("\n")
+most_frequent_cards = narrators.first(NARRATORS_MOST_FREQUENT).map { |name, chain_count| narrator_card_html.call(name, chain_count) }.join("\n")
 File.write(File.join(names_dir, 'narrators.md'), <<~MARKDOWN, encoding: 'utf-8')
   ---
   title: "Narrators"
-  description: "The #{narrators.length} narrators named in the chains of narrators of al-Kafi and Man La Yahduruhu al-Faqih, each with every chain they appear in."
+  description: "The #{narrators.length} narrators named in the chains of narrators of al-Kafi and Man La Yahduruhu al-Faqih by letter, each with every chain they appear in."
   layout: default
   permalink: /narrators/
   ---
 
-  <div class="letter-page">
+  <div class="alphabet-index">
 
-  <div class="letter-header">
-    <a href="/names/" class="back-link">← Names</a>
-    <h1>Narrators</h1>
-    <p class="letter-info">#{narrators.length} narrators named in the chains of narrators of al-Kafi and al-Faqih, with the number of chains each appears in, most frequent first. Every spelling and case of a name joins one page (<bdi lang=\"ar\">أبو / أبي / أبا، ابن / بن</bdi>). Someone named only by a relation (<bdi lang=\"ar\">أبيه، عن رجل، عدة من أصحابنا</bdi>) has no page.</p>
+  <h1>Narrators</h1>
+
+  <p>Browse the #{narrators.length} narrators named in the chains of narrators of al-Kafi and al-Faqih by letter. Every spelling and case of a name joins one page (<bdi lang="ar">أبو / أبي / أبا، ابن / بن</bdi>). Someone named only by a relation (<bdi lang="ar">أبيه، عن رجل، عدة من أصحابنا</bdi>) has no page. Names and titles in the texts are under <a href="/names/">Names</a>, roots under <a href="/words/">Words</a>.</p>
+
+  <div class="alphabet-grid">
+
+  #{narrator_letter_cards}
   </div>
 
-  <ul class="narrator-list">
-  #{narrator_items}
-  </ul>
+  <h2>Most frequent</h2>
+
+  <div class="word-grid narrator-grid">
+
+  #{most_frequent_cards}
+  </div>
 
   </div>
 MARKDOWN
-puts "Generated #{named.length} name and narrator pages in #{names_dir} (#{narrators.length} narrators)"
+
+narrator_letters_dir = File.join(names_dir, 'narrator-letters')
+FileUtils.rm_rf(narrator_letters_dir)
+FileUtils.mkdir_p(narrator_letters_dir)
+narrator_letter_page_count = 0
+narrator_letter_groups.each do |letter, letter_narrators|
+  letter_url = "/narrators/#{letter.ord}/"
+  page_url = ->(page_number) { page_number == 1 ? letter_url : "#{letter_url}page/#{page_number}/" }
+  sorted_narrators = letter_narrators.sort_by { |name, _| name }
+  total_pages = (sorted_narrators.length.to_f / NARRATORS_PER_PAGE).ceil
+  sorted_narrators.each_slice(NARRATORS_PER_PAGE).with_index(1) do |page_narrators, page_number|
+    previous_link = page_number > 1 ? "<a href=\"#{page_url.call(page_number - 1)}\" class=\"page-link prev\">← Previous</a>" : '<span class="page-link disabled">← Previous</span>'
+    next_link = page_number < total_pages ? "<a href=\"#{page_url.call(page_number + 1)}\" class=\"page-link next\">Next →</a>" : '<span class="page-link disabled">Next →</span>'
+    pagination_html = "<div class=\"pagination\">#{previous_link}<span class=\"page-info\">Page #{page_number} of #{total_pages}</span>#{next_link}</div>"
+    cards = page_narrators.map { |name, chain_count| narrator_card_html.call(name, chain_count) }.join("\n")
+    File.write(File.join(narrator_letters_dir, "#{letter.ord}-#{page_number}.md"), <<~MARKDOWN, encoding: 'utf-8')
+      ---
+      title: "Narrators Starting with #{letter}#{" - Page #{page_number}" if page_number > 1}"
+      description: "Narrators of the chains of narrators of al-Kafi and al-Faqih whose names start with #{letter}."
+      layout: default
+      permalink: #{page_url.call(page_number)}
+      ---
+
+      <div class="letter-page">
+
+      <div class="letter-header">
+        <a href="/narrators/" class="back-link">← Narrators</a>
+        <h1>#{letter}</h1>
+        <p class="letter-info">#{sorted_narrators.length} narrator#{'s' if sorted_narrators.length != 1} whose names start with this letter, with the number of chains each appears in</p>
+      </div>
+
+      #{pagination_html}
+
+      <div class="word-grid narrator-grid">
+
+      #{cards}
+      </div>
+
+      #{pagination_html}
+
+      </div>
+    MARKDOWN
+    narrator_letter_page_count += 1
+  end
+end
+puts "Generated #{named.length} name and narrator pages in #{names_dir} (#{narrators.length} narrators, #{narrator_letter_page_count} narrator letter pages)"
 
 # Create alphabet index
 puts "\nGenerating alphabet index..."

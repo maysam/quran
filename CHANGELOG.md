@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.14.1] - 2026-12-23
+
+### Fixed
+- 45 hadiths of al-Kafi showed a broken character (two U+FFFD signs, e.g. مَنْصُورِ بْنِ يُونُ��َ in vol. 4, no. 115). The break is in Thaqalayn's data itself (ThaqalaynAPI, also its latest version): one letter or vowel mark lost its bytes. Each word is restored from the same word elsewhere in the books and its context (`lib/source_repairs.rb`, applied when the texts are loaded; `sources/` unchanged). The generator warns if a repair stops matching or a text still has U+FFFD; no generated page has one now (298 before). Test: `scripts/test_source_repairs.rb`
+
+## [2.14.0] - 2026-12-23
+
+### Changed
+- The Narrators page (`/narrators/`) works like the Words page: a card for each first letter with its number of narrators, and under them the 24 most frequent narrators. Each letter has its own pages (`/narrators/<letter code>/`, 96 narrators to a page, alphabetical, with previous/next), where every narrator is a card with the number of chains they appear in (before: one list of all 4,455 narrators on a single page). Narrators is in the top menu. 65 letter pages; 889 MB of files, sitemap 43,337 addresses
+
 ## [2.13.2] - 2026-12-23
 
 ### Fixed

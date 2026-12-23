@@ -195,7 +195,24 @@ Request: "under names show the content in the listing too, not just the narator 
 - [x] "show the whole hadith if it's less than a few lines": whole up to 50 words (75% of listings), else 20 words + button
 - [x] "words expandable hadith are clickable, but words in shorter already expanded hadith are not, all words should be clickable": the shown text and the 20-word preview link words to roots and names to pages (`link_text_words`); 886 MB of files
 
+### Narrators Index Like the Word Index
+Request: "create a page for narators like the page we have for Words"
+- [x] `/narrators/`: letter cards with counts + 24 most frequent; letter pages `/narrators/<code>/`, 96 per page, paginated; narrator cards (wider, smaller font, right to left)
+- [x] Narrators in the top menu; old `.narrator-list` styles removed
+- [x] Regenerated, built (889 MB, sitemap 43,337), checked in the browser: index and a letter page
+
+### Broken Characters in al-Kafi
+Request: "can u see the problem with unicode characters in http://127.0.0.1:4000/kafi/4/115/#isnad"
+- [x] U+FFFD pairs come from ThaqalaynAPI's data (pinned and latest commit); 45 hadiths, one lost character each
+- [x] `lib/source_repairs.rb`: [volume, id] → [broken, repaired], each a single character, chosen by corpus frequency and context; applied in `load_source`; warnings for stale repairs and remaining U+FFFD
+- [x] Test `scripts/test_source_repairs.rb`; regenerated, 0 pages with U+FFFD
+- [ ] Open: many Thaqalayn addresses in the data use another book number than the volume and some give 404 (kafi 12,796 of 14,245, faqih 4,749 of 6,323 differ) — not yet checked which are wrong
+
 ## Current Prompt
+**Task**: "can u see the problem with unicode characters in http://127.0.0.1:4000/kafi/4/115/#isnad" — done (see "Broken Characters in al-Kafi")
+
+**Task**: "create a page for narators like the page we have for Words" — done (see "Narrators Index Like the Word Index")
+
 **Task**: "words expandable hadith are clickable, but words in shorter already expanded hadith are not, all words should be clickable" — done (see "Hadith Text Under Listed Chains")
 
 **Task**: "show the whole hadith if it's less than a few lines" — done (see "Hadith Text Under Listed Chains")

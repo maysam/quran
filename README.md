@@ -70,6 +70,7 @@ The site will be available at `http://localhost:4000`
 ├── lib/
 │   ├── arabic_utils.rb     # Root analysis
 │   ├── text_units.rb       # Splitting long texts into short lines
+│   ├── source_repairs.rb   # Repairs of broken characters in the downloaded texts
 │   └── books.rb            # Pages of the books and their words for the root index
 ├── sources/             # Texts of Nahj al-Balagha, al-Kafi, al-Faqih (json.gz)
 ├── quran-uthmani.txt    # Source Quran text (Uthmani script)
@@ -113,6 +114,11 @@ network). To download them again, from the commits pinned in the script:
 ```bash
 ruby scripts/fetch-sources.rb
 ```
+
+In Thaqalayn's data of al-Kafi 45 hadiths have a letter or vowel mark broken into two U+FFFD replacement
+characters (يُونُ��َ). `lib/source_repairs.rb` restores each word when the texts are loaded, leaving the files as
+downloaded; the generator warns if a repair no longer matches or a text still has U+FFFD
+(test: `ruby scripts/test_source_repairs.rb`).
 
 Thaqalayn's texts are licensed CC BY 4.0: every hadith page names Thaqalayn, links to the hadith there and to
 the licence, and lists the changes (lines, chain of narrators set apart, word links). Keep that note when
@@ -169,7 +175,7 @@ The word index is organised by root (جذر), like a Quran concordance (المع
   there (tests: `ruby scripts/test_names.rb`). A page is per name, not per person: أبو عبد الله is usually Imam
   al-Sadiq but not always
 - Every narrator of the chains of narrators of al-Kafi and al-Faqih has a page at `/names/<narrator>/` with
-  every chain they are in (4,455 narrators, list at `/narrators/`), and each narrator in a chain links to it.
+  every chain they are in (4,455 narrators; index at `/narrators/` like the word index: a card per first letter, the 24 most frequent, then each letter's narrators alphabetically at `/narrators/<letter code>/`, 96 to a page, also in the top menu), and each narrator in a chain links to it.
   `lib/narrators.rb` cuts a chain at عَنْ, commas, a joined وَ between two narrators (وَالْحُسَيْنِ، وَزُرَارَةَ), the
   verbs of narrating (حَدَّثَنِي، رَوَى، سَمِعْتُ …) and the honorifics; people named only by a relation or not at all
   (أَبِيهِ، عَنْ رَجُلٍ، عِدَّةٌ مِنْ أَصْحَابِنَا، عَمَّنْ أَخْبَرَهُ) get no page. Spellings and cases join one page
