@@ -340,6 +340,29 @@ end
 
 # --- hadith books ----------------------------------------------------------------------------------
 
+# A hadith of up to this many words (three or four lines of a listing) is shown whole under its chain on the name
+# and narrator pages: three listings in four
+CHAIN_WHOLE_MAX_WORDS = 50
+# Words shown of a longer hadith; the rest opens on request
+CHAIN_PREVIEW_WORDS = 20
+
+# A chain of narrators as listed on the name and narrator pages: the chain, then the hadith's text, whole when it
+# is short, else its start. A longer text ends in a <details> that loads the whole text from the hadith's page when opened
+# (assets/js/chain-text.js); the caption under each listed chain links to the hadith as well. Keeping only the first
+# words here
+# keeps the site under 1 GB: the whole texts would add some 60 MB to the 73,000 listed chains.
+def chain_listing_html(isnad_links, lines, hadith_url)
+  words = lines.join(' ').split(/\s+/).reject(&:empty?)
+  chain = "<span class=\"chain-isnad\">#{isnad_links}</span>"
+  return chain if words.empty?
+  # the words are linked to their roots and names to their pages, as on the hadith's own page
+  return "#{chain} <span class=\"chain-text\">#{link_text_words(words.join(' ')).first}</span>" if words.length <= CHAIN_WHOLE_MAX_WORDS
+
+  preview = link_text_words(words.first(CHAIN_PREVIEW_WORDS).join(' ')).first
+  "#{chain} <span class=\"chain-text\"><span class=\"chain-preview\">#{preview} …</span>" \
+    "<details class=\"chain-more\" data-src=\"#{hadith_url}\"><summary>Whole hadith</summary><span class=\"chain-full\"></span></details></span>"
+end
+
 def thaqalayn_note(book_source, hadith_url = nil)
   link = hadith_url ? "<a href=\"#{hadith_url}\" target=\"_blank\" rel=\"noopener\">this hadith on Thaqalayn</a>" : "<a href=\"#{book_source['url']}\" target=\"_blank\" rel=\"noopener\">Thaqalayn</a>"
   "Source: #{link} · <a href=\"#{book_source['licence_url']}\" target=\"_blank\" rel=\"noopener\">CC BY 4.0</a> · Changes: split into lines, chain of narrators set apart with each narrator linked to their page, words linked to their roots"
@@ -382,7 +405,8 @@ def generate_hadith_book(book, word_index, name_index, narrators)
     isnad_html = ''
     if parts[:isnad]
       isnad_links, isnad_names = link_chain_narrators(parts[:isnad], narrators)
-      isnad_names.uniq.each { |name| name_index.add(name, isnad_links, "#{url}#isnad", "#{place} (chain of narrators)", book[:key], chain: true) }
+      chain_listing = chain_listing_html(isnad_links, parts[:lines], url)
+      isnad_names.uniq.each { |name| name_index.add(name, chain_listing, "#{url}#isnad", "#{place} (chain of narrators)", book[:key], chain: true) }
       isnad_html = "<span class=\"text-line isnad\" id=\"isnad\">#{isnad_links}</span>"
     end
 

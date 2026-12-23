@@ -152,7 +152,7 @@ The word index is organised by root (جذر), like a Quran concordance (المع
   filter applies to the books too: the form's page has the tabs with that form's counts in each book, every verse
   of the form, then its first 5 lines in Nahj al-Balagha, al-Kafi and al-Faqih. A form found only once has no page:
   its chip leads straight to that line. Form pages are left out of the sitemap (the root pages are in it); with
-  them the site is about 912 MB
+  them the site is about 946 MB
 - Particles and pronouns (من، على، الذین، هم …) have no root and keep their own pages
 - Roots and particles are organised alphabetically by their first letter
 - Tabs on each root page give the number of occurrences in each book. The Quran's occurrences are at
@@ -177,6 +177,9 @@ The word index is organised by root (جذر), like a Quran concordance (المع
   names, a page is per name, not per person (علي may be علي بن إبراهيم or Imam Ali). Narrators found in fewer
   than 3 chains are left out of the sitemap to keep it under 50,000 addresses (tests:
   `ruby scripts/test_narrators.rb`)
+- On name and narrator pages each listed chain shows its hadith under it: whole when it has up to 50 words (three
+  or four lines, three listings in four), else its first 20 words, and "Whole hadith" opens the rest, loaded from the hadith's page when opened (`assets/js/chain-text.js`). Every word shown, from the start or
+  loaded, links to its root and every name to its page. The whole texts are not written into the listings: that would add some 60 MB to the 73,000 listed chains
 
 The analysis was built and measured on the Uthmani Quran. It reads the ordinary spelling of the other books
 (ي, ْ, ا for ٱ) as well, but words that do not occur in the Quran get wrong roots more often, e.g. `مِدْحَتَهُ`

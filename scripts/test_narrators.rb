@@ -98,4 +98,25 @@ class TestNarrators < Test::Unit::TestCase
     _, names = link_chain_narrators('عن اسحاق ابن عمار', directory)
     assert_equal ['إسحاق بن عمار'], names
   end
+
+  def test_a_listed_chain_shows_the_start_of_its_hadith
+    short = chain_listing_html('<a>زرارة</a>', ['قَالَ: نَعَمْ.'], '/kafi/1/2/')
+    # every word links to its root, as on the hadith's page
+    assert_include short, '<span class="chain-text">'
+    assert_include short, "<a href='/words/"
+    assert_include short, '>قَالَ</a>:'
+    assert_not_include short, '<details'
+
+    # up to 50 words the hadith is shown whole
+    fifty = chain_listing_html('<a>زرارة</a>', [Array.new(50) { |index| "كلمة#{index}" }.join(' ')], '/kafi/1/2/')
+    assert_include fifty, 'كلمة</a>49</span>'
+    assert_not_include fifty, '<details'
+
+    long_lines = [Array.new(51) { |index| "كلمة#{index}" }.join(' ')]
+    long = chain_listing_html('<a>زرارة</a>', long_lines, '/kafi/1/2/')
+    assert_include long, '<span class="chain-preview"><a href='
+    assert_include long, 'كلمة</a>19 …</span>'
+    assert_not_include long, '</a>20'
+    assert_include long, '<details class="chain-more" data-src="/kafi/1/2/">'
+  end
 end

@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.13.2] - 2026-12-23
+
+### Fixed
+- In the hadiths listed under chains on the name and narrator pages, the words shown from the start (a whole short hadith, or the first 20 words of a longer one) are now linked to their roots and names to their pages, like the text the "Whole hadith" button loads (before: plain text). The site is 886 MB of files (994 MB by `du`, which counts disk blocks)
+
+## [2.13.1] - 2026-12-23
+
+### Changed
+- A hadith of up to 50 words (three or four lines) is shown whole under its chain on the name and narrator pages, without the "Whole hadith" button: three listings in four (before: up to 20 words, one in three). Longer ones still show their first 20 words and the button (`CHAIN_WHOLE_MAX_WORDS` in `lib/books.rb`). The site is 946 MB
+
+## [2.13.0] - 2026-12-23
+
+### Added
+- On name and narrator pages each chain of narrators is listed with its hadith: the chain small on top, then the first 20 words of the text. A longer text has a "Whole hadith" button (`<details>`) that opens the rest, loaded from the hadith's own page with its words linked to their roots, and closes it again; if loading fails it shows a link to the hadith (`assets/js/chain-text.js`, `chain_listing_html` in `lib/books.rb`)
+- Only the first words are written into the listings: the whole texts would add some 60 MB to the 73,000 listed chains. The site is 945 MB (912 MB before)
+
 ## [2.12.0] - 2026-12-22
 
 ### Changed

@@ -187,7 +187,19 @@ Request: "when filtering by form, the filter should apply to the books too"
 - [x] Regenerated, built, checked in the browser
 - [ ] Full per-form lists in Nahj al-Balagha (not only 5 lines) would need about 150 MB more
 
+### Hadith Text Under Listed Chains
+Request: "under names show the content in the listing too, not just the narator part, maybe show the first part of content and the rest should be expandable"
+- [x] Each listed chain shows the first 20 words of its hadith; "Whole hadith" (`<details>`) loads the rest from the hadith page on opening
+- [x] Tests, regenerated, built (945 MB), checked in the browser: opening, closing, spacing of the loaded lines
+
+- [x] "show the whole hadith if it's less than a few lines": whole up to 50 words (75% of listings), else 20 words + button
+- [x] "words expandable hadith are clickable, but words in shorter already expanded hadith are not, all words should be clickable": the shown text and the 20-word preview link words to roots and names to pages (`link_text_words`); 886 MB of files
+
 ## Current Prompt
+**Task**: "words expandable hadith are clickable, but words in shorter already expanded hadith are not, all words should be clickable" — done (see "Hadith Text Under Listed Chains")
+
+**Task**: "show the whole hadith if it's less than a few lines" — done (see "Hadith Text Under Listed Chains")
+
 **Task**: "when filtering by form, the filter should apply to the books too" — done (see "Form Filter Covers the Books")
 
 **Task**: "when a word is repeated more than once in a sentense, it's repeated for every occurance in the page, but it has to be there only once" — done (see "Lines Listed Once")

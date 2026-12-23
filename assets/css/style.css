@@ -1249,6 +1249,66 @@ footer {
   color: var(--primary-color);
 }
 
+/* a chain of narrators listed on a name or narrator page: the chain small, then the start of its hadith; the
+   rest opens with "Whole hadith" (assets/js/chain-text.js) */
+.chain-isnad {
+  display: block;
+  font-size: 0.85em;
+  color: #777;
+}
+
+.chain-isnad a {
+  color: inherit;
+}
+
+.chain-text.expanded .chain-preview {
+  display: none;
+}
+
+.chain-more {
+  display: inline;
+}
+
+.chain-more summary {
+  display: inline-block;
+  margin: 0 0.5rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.75rem;
+  line-height: 1.8;
+  color: var(--primary-color);
+  direction: ltr;
+  cursor: pointer;
+  list-style: none;
+}
+
+.chain-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.chain-more summary:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: 2px;
+}
+
+/* opened, the whole text comes before the button, which closes it again */
+.chain-more[open] {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+}
+
+.chain-full .text-line {
+  display: inline;
+}
+
+.chain-full .ui-link {
+  font-family: 'Inter', sans-serif;
+  font-size: 0.8rem;
+}
+
 /* the list of all narrators (/narrators/), right to left, row by row */
 .narrator-list {
   direction: rtl;
